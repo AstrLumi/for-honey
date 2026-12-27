@@ -29,12 +29,14 @@ namespace MiAmorApp
         public List<CalendarSource> CalendarSources { get; set; }
 
         public bool NotificationsEnabled { get; set; }
+        public string UpdateRepo { get; set; }
 
         public AppSettings()
         {
             ThemeMode = "dark";
             UseTransparentMode = false; FontScale = 1.0; SidebarHidden = false; GoogleClientId = ""; GoogleClientSecret = ""; GoogleRedirectUri = EnvLoader.DefaultRedirectUri; GoogleScopes = EnvLoader.DefaultScopes; GoogleRefreshToken = ""; GoogleEmail = ""; NotionToken = ""; NotionDatabaseId = ""; NotionDatabaseName = "";
             NotificationsEnabled = true;
+            UpdateRepo = "";
             TransparencyOpacity = 0.55;
             UseWindowsBlur = true;
             AlwaysOnTop = false;

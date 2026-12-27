@@ -35,6 +35,9 @@ namespace MiAmorApp
 
         private DispatcherTimer _clockTimer;
         private DispatcherTimer _careNotifyTimer;
+        private DispatcherTimer _updateTimer;
+        private UpdateInfo _pendingUpdate;
+        private Button _updateArrowBtn;
         private Random _rng = new Random();
         private int _lastCareIndex = -1;
 
@@ -101,6 +104,81 @@ namespace MiAmorApp
                 ScheduleNextCareNotification();
             };
             ScheduleNextCareNotification();
+
+            // Periodic background check for updates on GitHub Releases
+            _updateTimer = new DispatcherTimer();
+            _updateTimer.Interval = TimeSpan.FromMinutes(30);
+            _updateTimer.Tick += async delegate { await CheckUpdatesInBackgroundAsync(); };
+            _updateTimer.Start();
+        }
+
+        private async System.Threading.Tasks.Task CheckUpdatesInBackgroundAsync()
+        {
+            if (string.IsNullOrWhiteSpace(_settings.UpdateRepo)) return;
+            UpdateInfo info = await UpdateService.CheckForUpdateAsync(_settings.UpdateRepo);
+            if (info != null && info.Available)
+            {
+                _pendingUpdate = info;
+                UpdateArrowStyle();
+            }
+        }
+
+        private void UpdateArrowStyle()
+        {
+            if (_updateArrowBtn == null) return;
+            bool hasNew = _pendingUpdate != null && _pendingUpdate.Available;
+            _updateArrowBtn.Background = hasNew ? UiHelpers.Hex("#22C55E") : UiHelpers.HexA("#22C55E", UiHelpers.IsLight() ? (byte)42 : (byte)52);
+            _updateArrowBtn.BorderBrush = UiHelpers.Hex("#22C55E");
+            _updateArrowBtn.BorderThickness = new Thickness(1);
+            _updateArrowBtn.Foreground = hasNew ? Brushes.White : UiHelpers.Hex(UiHelpers.IsLight() ? "#15803D" : "#4ADE80");
+            _updateArrowBtn.ToolTip = hasNew
+                ? "Actualización v" + _pendingUpdate.LatestVersion + " disponible — clic para actualizar"
+                : "Actualizar For honey (v" + UpdateService.CurrentVersion + ")";
+        }
+
+        private async void OnUpdateArrowClicked()
+        {
+            string sub = (_pendingUpdate != null && _pendingUpdate.Available)
+                ? "Nueva versión v" + _pendingUpdate.LatestVersion + " disponible"
+                : "Se buscará la última versión y se reiniciará la app";
+
+            UpdateConfirmDialog dlg = new UpdateConfirmDialog(this, sub);
+            dlg.ShowDialog();
+            if (!dlg.Accepted) return;
+
+            UpdateLoadingWindow loader = new UpdateLoadingWindow(this);
+            loader.Show();
+
+            try
+            {
+                UpdateInfo target = _pendingUpdate;
+                if ((target == null || !target.Available) && !string.IsNullOrWhiteSpace(_settings.UpdateRepo))
+                {
+                    target = await UpdateService.CheckForUpdateAsync(_settings.UpdateRepo);
+                }
+
+                string err = await UpdateService.DownloadAndPrepareRestartAsync(target);
+                if (!string.IsNullOrEmpty(err))
+                {
+                    loader.Close();
+                    MessageBox.Show(this, err, "For honey", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                // Cerrar cleanly para que el actualizador reemplace/reinicie la app
+                _forceExit = true;
+                if (_trayIcon != null)
+                {
+                    _trayIcon.Visible = false;
+                    _trayIcon.Dispose();
+                }
+                loader.Close();
+                Application.Current.Shutdown();
+            }
+            catch
+            {
+                try { loader.Close(); } catch { }
+            }
         }
 
         private void ScheduleNextCareNotification()
@@ -161,6 +239,7 @@ namespace MiAmorApp
             if (GoogleService.IsSignedIn(_settings)) await RefreshGoogleAsync(false);
             if (_settings.CalendarSources != null && _settings.CalendarSources.Count > 0) await RefreshIcsAsync(false);
             await RefreshLolDataAsync(false);
+            await CheckUpdatesInBackgroundAsync();
         }
 
         // ================= Bandeja del sistema =================
@@ -339,8 +418,15 @@ namespace MiAmorApp
 
             DockPanel dock = new DockPanel();
 
-            // Controles de ventana (derecha)
+            // Controles de ventana (derecha) + flechita verde estilo Discord
             StackPanel controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+
+            _updateArrowBtn = UiHelpers.IconOnly("\uE896", "Actualizar For honey", delegate { OnUpdateArrowClicked(); });
+            _updateArrowBtn.Padding = new Thickness(8, 5, 8, 5);
+            _updateArrowBtn.Margin = new Thickness(0, 0, 6, 0);
+            UpdateArrowStyle();
+            controls.Children.Add(_updateArrowBtn);
+
             Button pin = UiHelpers.IconOnly("\uE718", "Mantener encima de otras ventanas", null);
             pin.Foreground = _settings.AlwaysOnTop ? UiHelpers.Hex(UiHelpers.AccentC) : UiHelpers.Hex(UiHelpers.SubC);
             pin.Click += delegate

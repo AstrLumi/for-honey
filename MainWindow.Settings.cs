@@ -504,6 +504,57 @@ namespace MiAmorApp
             }
             root.Children.Add(Section("\uE946", "Datos importantes (Memoria)", mp));
 
+            // ===== Actualizaciones =====
+            StackPanel up = new StackPanel();
+            up.Children.Add(UiHelpers.Label(
+                "Versión instalada: v" + UpdateService.CurrentVersion + "  ·  Pulsa la flechita verde arriba para actualizar cuando quieras.",
+                12, UiHelpers.SubC, FontWeights.Normal));
+            TextBox repoBox = UiHelpers.Input(_settings.UpdateRepo);
+            repoBox.ToolTip = "Ej: tu-usuario/for-honey";
+            repoBox.Margin = new Thickness(0, 8, 0, 8);
+            up.Children.Add(UiHelpers.Label("Repositorio de GitHub (usuario/repositorio)", 11.5, UiHelpers.SubC, FontWeights.Normal));
+            up.Children.Add(repoBox);
+            TextBlock upMsg = UiHelpers.Label("", 12, UiHelpers.SubC, FontWeights.Normal);
+            upMsg.Margin = new Thickness(0, 6, 0, 0);
+
+            StackPanel upBtns = new StackPanel { Orientation = Orientation.Horizontal };
+            Button checkUp = UiHelpers.BtnIcon("\uE896", "Guardar y buscar actualizaciones", "primary", null);
+            checkUp.Margin = new Thickness(0, 0, 8, 0);
+            checkUp.Click += async delegate
+            {
+                _settings.UpdateRepo = UpdateService.NormalizeRepo(repoBox.Text);
+                repoBox.Text = _settings.UpdateRepo;
+                StorageService.SaveSettings(_settings);
+                if (string.IsNullOrWhiteSpace(_settings.UpdateRepo))
+                {
+                    upMsg.Foreground = UiHelpers.Hex(UiHelpers.SubC);
+                    upMsg.Text = "Escribe tu repo en formato usuario/repositorio (ej: nayel/for-honey).";
+                    return;
+                }
+                checkUp.IsEnabled = false;
+                upMsg.Foreground = UiHelpers.Hex(UiHelpers.SubC);
+                upMsg.Text = "Buscando nueva versión en GitHub Releases…";
+                UpdateInfo found = await UpdateService.CheckForUpdateAsync(_settings.UpdateRepo);
+                if (found.Available)
+                {
+                    _pendingUpdate = found;
+                    UpdateArrowStyle();
+                    upMsg.Foreground = UiHelpers.Hex(UiHelpers.SuccessC);
+                    upMsg.Text = "¡Hay una nueva versión disponible: v" + found.LatestVersion + "! Pulsa la flecha verde arriba para actualizar.";
+                }
+                else
+                {
+                    upMsg.Foreground = UiHelpers.Hex(UiHelpers.SuccessC);
+                    upMsg.Text = "Ya tienes la versión más reciente (v" + UpdateService.CurrentVersion + ").";
+                }
+                checkUp.IsEnabled = true;
+            };
+            upBtns.Children.Add(checkUp);
+            upBtns.Children.Add(UiHelpers.Btn("Probar actualización", "subtle", delegate { OnUpdateArrowClicked(); }));
+            up.Children.Add(upBtns);
+            up.Children.Add(upMsg);
+            root.Children.Add(Section("\uE896", "Actualizaciones", up));
+
             // ===== Notificaciones y Sistema =====
             StackPanel sp = new StackPanel();
             sp.Children.Add(Row("Notificaciones cariñosas (cada 2 a 5 horas)", "Envía un mensajito emergente aleatorio en la esquina de la pantalla.",

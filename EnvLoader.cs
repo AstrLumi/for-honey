@@ -89,6 +89,11 @@ namespace MiAmorApp
             {
                 settings.GoogleScopes = DefaultScopes;
             }
+            string repo;
+            if (env.TryGetValue("GITHUB_UPDATE_REPO", out repo) && !IsPlaceholder(repo))
+            {
+                settings.UpdateRepo = repo.Trim();
+            }
         }
     }
 }

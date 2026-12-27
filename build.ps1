@@ -6,6 +6,7 @@ $fx  = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319"
 
 $outExe = Join-Path $dir "ForHoney.exe"
 $iconFile = Join-Path $dir "ForHoney.ico"
+$catAsset = Join-Path $dir "loader_cat.png"
 
 if (-not (Test-Path $iconFile)) {
     & powershell -ExecutionPolicy Bypass -File (Join-Path $dir "make_icon.ps1")
@@ -24,6 +25,8 @@ $sources = @(
     (Join-Path $dir "LolService.cs"),
     (Join-Path $dir "UiHelpers.cs"),
     (Join-Path $dir "CareToastWindow.cs"),
+    (Join-Path $dir "UpdateService.cs"),
+    (Join-Path $dir "UpdateWindow.cs"),
     (Join-Path $dir "MainWindow.cs"),
     (Join-Path $dir "MainWindow.Calendar.cs"),
     (Join-Path $dir "MainWindow.Chat.cs"),
@@ -40,6 +43,7 @@ $args = @(
     "/codepage:65001",
     "/utf8output",
     "/win32icon:$iconFile",
+    "/resource:$catAsset,loader_cat.png",
     "/out:$outExe",
     "/r:$wpf\PresentationFramework.dll",
     "/r:$wpf\PresentationCore.dll",
