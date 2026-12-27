@@ -36,6 +36,7 @@ namespace MiAmorApp
         private DispatcherTimer _clockTimer;
         private DispatcherTimer _careNotifyTimer;
         private DispatcherTimer _updateTimer;
+        private DispatcherTimer _noteItTimer;
         private UpdateInfo _pendingUpdate;
         private Button _updateArrowBtn;
         private Random _rng = new Random();
@@ -56,6 +57,7 @@ namespace MiAmorApp
                 StorageService.SaveChatSessions(_chatSessions);
             }
             _lolData = StorageService.LoadLolCache() ?? LolService.GetDefaultPatchData();
+            _noteItHistory = NoteItService.LoadHistory();
 
             this.Title = "For honey";
             this.Icon = Program.CreateWindowIconSource();
@@ -110,6 +112,12 @@ namespace MiAmorApp
             _updateTimer.Interval = TimeSpan.FromMinutes(30);
             _updateTimer.Tick += async delegate { await CheckUpdatesInBackgroundAsync(); };
             _updateTimer.Start();
+
+            // Live NoteIt sync every 12 seconds
+            _noteItTimer = new DispatcherTimer();
+            _noteItTimer.Interval = TimeSpan.FromSeconds(12);
+            _noteItTimer.Tick += async delegate { await PollNoteItAsync(false); };
+            _noteItTimer.Start();
         }
 
         private async System.Threading.Tasks.Task CheckUpdatesInBackgroundAsync()
@@ -240,6 +248,7 @@ namespace MiAmorApp
             if (_settings.CalendarSources != null && _settings.CalendarSources.Count > 0) await RefreshIcsAsync(false);
             await RefreshLolDataAsync(false);
             await CheckUpdatesInBackgroundAsync();
+            await PollNoteItAsync(false);
         }
 
         // ================= Bandeja del sistema =================
@@ -382,6 +391,7 @@ namespace MiAmorApp
             top.Children.Add(hideBtn);
 
             AddNav(top, "calendar", "\uE787", "Calendario");
+            AddNav(top, "noteit", "\uEB51", "NoteIt");
             AddNav(top, "chat", "\uE8BD", "Asistente IA");
             AddNav(top, "lol", "\uE7FC", "League of Legends");
             AddNav(top, "notes", "\uE70F", "Notas");
@@ -500,6 +510,7 @@ namespace MiAmorApp
             string title = "Calendario";
             FrameworkElement page;
             if (key == "chat") { title = "Asistente IA"; page = BuildChatPage(); }
+            else if (key == "noteit") { title = "NoteIt"; page = BuildNoteItPage(); }
             else if (key == "lol") { title = "League of Legends"; page = BuildLolPage(); }
             else if (key == "notes") { title = "Notas"; page = BuildNotesPage(); }
             else if (key == "settings") { title = "Ajustes"; page = BuildSettingsPage(); }

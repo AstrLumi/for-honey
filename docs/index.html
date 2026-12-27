@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="For honey" />
+  <meta name="theme-color" content="#17171C" />
+  <title>For honey — NoteIt ♥</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23341539' stroke='%23E879F9' stroke-width='4'/%3E%3Cpath d='M32 48 C14 35 15 18 26 20 C30 21 32 25 32 26 C32 25 34 21 38 20 C49 18 50 35 32 48 Z' fill='%23F472B6'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #17171C;
+      --tile: #22222A;
+      --border: rgba(192, 132, 252, 0.25);
+      --text: #F4F2F8;
+      --sub: #A69FB5;
+      --accent: #C084FC;
+      --primary: #9333EA;
+      --heart: #F472B6;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: env(safe-area-inset-top, 12px) 14px calc(env(safe-area-inset-bottom, 16px) + 20px) 14px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      display: flex;
+      justify-content: center;
+    }
+    .app { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 12px; }
+    .tile {
+      background: var(--tile);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+    }
+    .header { display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; }
+    .brand .heart { color: var(--heart); font-size: 19px; }
+    .pill {
+      font-size: 11.5px;
+      background: rgba(192,132,252,0.16);
+      color: #F3E8FF;
+      padding: 5px 10px;
+      border-radius: 99px;
+      font-weight: 600;
+    }
+    .row { display: flex; gap: 8px; align-items: center; }
+    input[type="text"], textarea {
+      width: 100%;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 12px;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 15px;
+      outline: none;
+      font-family: inherit;
+    }
+    input[type="text"]:focus, textarea:focus { border-color: var(--accent); }
+    label { display: block; font-size: 11.5px; color: var(--sub); margin-bottom: 4px; }
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--primary);
+      transition: opacity .15s;
+    }
+    .btn:active { opacity: 0.78; }
+    .btn:disabled { opacity: 0.45; }
+    .btn.subtle {
+      background: rgba(255,255,255,0.09);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.12);
+      padding: 8px 11px;
+      font-size: 12.5px;
+    }
+    .canvas-wrap {
+      width: 100%;
+      aspect-ratio: 320 / 220;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1.5px solid rgba(192,132,252,0.45);
+      background: #22222A;
+      touch-action: none;
+      position: relative;
+    }
+    canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+    .palette { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    .dots { display: flex; gap: 7px; align-items: center; }
+    .dot {
+      width: 24px; height: 24px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.28);
+      cursor: pointer;
+    }
+    .dot.active { border-color: #fff; transform: scale(1.14); box-shadow: 0 0 0 2px var(--accent); }
+    .bg-dot { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--accent); cursor: pointer; }
+    .tools { display: flex; gap: 6px; justify-content: space-between; margin: 10px 0; }
+    .status { font-size: 12.5px; color: var(--sub); margin-top: 8px; text-align: center; min-height: 18px; }
+    .status.ok { color: #86EFAC; }
+    .status.err { color: #FCA5A5; }
+    .feed-item {
+      border-radius: 14px;
+      padding: 12px;
+      border: 1px solid rgba(192,132,252,0.35);
+      margin-top: 10px;
+    }
+    .feed-meta { font-size: 11.5px; font-weight: 600; margin-bottom: 6px; opacity: 0.85; }
+    .feed-canvas { width: 100%; aspect-ratio: 320/220; border-radius: 10px; display: block; margin-bottom: 6px; }
+    .feed-text { font-size: 14px; line-height: 1.35; white-space: pre-wrap; word-break: break-word; }
+    .tip { font-size: 11.5px; color: var(--sub); text-align: center; opacity: 0.8; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="tile header">
+      <div class="brand"><span class="heart">♥</span> For honey · NoteIt</div>
+      <div class="pill" id="codeBadge">Sin código</div>
+    </div>
+
+    <div class="tile">
+      <div class="row">
+        <div style="flex:1.2">
+          <label>Código de vinculación</label>
+          <input type="text" id="codeInput" placeholder="HONEY-1234" autocapitalize="characters" />
+        </div>
+        <div style="flex:1">
+          <label>Tu nombre</label>
+          <input type="text" id="nameInput" placeholder="Amor" />
+        </div>
+      </div>
+    </div>
+
+    <div class="tile">
+      <div class="palette">
+        <div class="dots" id="penDots"></div>
+        <div class="dots" id="bgDots"></div>
+      </div>
+
+      <div class="canvas-wrap" id="canvasWrap">
+        <canvas id="pad" width="320" height="220"></canvas>
+      </div>
+
+      <div class="tools">
+        <div class="row">
+          <button class="btn subtle" onclick="setSize(2.5)">Fino</button>
+          <button class="btn subtle" onclick="setSize(4.5)">Medio</button>
+          <button class="btn subtle" onclick="setSize(8)">Grueso</button>
+        </div>
+        <div class="row">
+          <button class="btn subtle" onclick="undo()">Deshacer</button>
+          <button class="btn subtle" onclick="clearPad()">Limpiar</button>
+        </div>
+      </div>
+
+      <textarea id="msgInput" rows="2" placeholder="Escribe una notita bonita (opcional si dibujaste)..."></textarea>
+      <button class="btn" id="sendBtn" style="width:100%;margin-top:10px;padding:12px" onclick="sendNote()">Enviar al PC ♥</button>
+      <div class="status" id="status"></div>
+    </div>
+
+    <div class="tile">
+      <div class="header">
+        <div style="font-weight:600;font-size:14.5px">Muro reciente ♥</div>
+        <button class="btn subtle" onclick="loadFeed()">Actualizar</button>
+      </div>
+      <div id="feed"></div>
+    </div>
+
+    <div class="tip">Tip iPhone: en Safari toca Compartir → "Agregar a inicio" para tenerlo como app ♥</div>
+  </div>
+
+  <script>
+    const PEN_COLORS = ["#F472B6", "#C084FC", "#FFFFFF", "#FDE047", "#38BDF8", "#4ADE80", "#F87171", "#2E2136"];
+    const BG_COLORS  = ["#22222A", "#341539", "#FAF6F0", "#3B1D36"];
+    const SALT = "forhoney-noteit-v1:";
+
+    const canvas = document.getElementById("pad");
+    const ctx = canvas.getContext("2d");
+    const canvasWrap = document.getElementById("canvasWrap");
+    const codeInput = document.getElementById("codeInput");
+    const nameInput = document.getElementById("nameInput");
+    const msgInput = document.getElementById("msgInput");
+    const codeBadge = document.getElementById("codeBadge");
+    const statusEl = document.getElementById("status");
+    const feedEl = document.getElementById("feed");
+
+    let penColor = PEN_COLORS[0];
+    let penSize = 4.5;
+    let cardBg = BG_COLORS[0];
+    let strokes = [];
+    let current = null;
+    let drawing = false;
+
+    function normCode(c) { return (c || "").trim().toUpperCase().replace(/\s+/g, ""); }
+
+    // Init from ?code= or localStorage
+    const params = new URLSearchParams(location.search);
+    const initialCode = normCode(params.get("code") || localStorage.getItem("fh_code") || "");
+    const initialName = localStorage.getItem("fh_name") || "Amor";
+    codeInput.value = initialCode;
+    nameInput.value = initialName;
+    updateCodeBadge();
+
+    codeInput.addEventListener("input", () => {
+      const c = normCode(codeInput.value);
+      localStorage.setItem("fh_code", c);
+      updateCodeBadge();
+    });
+    nameInput.addEventListener("input", () => localStorage.setItem("fh_name", nameInput.value.trim()));
+
+    function updateCodeBadge() {
+      const c = normCode(codeInput.value);
+      codeBadge.textContent = c ? c : "Sin código";
+    }
+
+    // Build palettes
+    const penDots = document.getElementById("penDots");
+    PEN_COLORS.forEach((hex, idx) => {
+      const d = document.createElement("div");
+      d.className = "dot" + (idx === 0 ? " active" : "");
+      d.style.background = hex;
+      d.onclick = () => {
+        penColor = hex;
+        penDots.querySelectorAll(".dot").forEach(x => x.classList.remove("active"));
+        d.classList.add("active");
+      };
+      penDots.appendChild(d);
+    });
+
+    const bgDots = document.getElementById("bgDots");
+    BG_COLORS.forEach((hex) => {
+      const d = document.createElement("div");
+      d.className = "bg-dot";
+      d.style.background = hex;
+      d.onclick = () => { cardBg = hex; canvasWrap.style.background = hex; };
+      bgDots.appendChild(d);
+    });
+
+    function setSize(w) { penSize = w; }
+    function undo() { strokes.pop(); redraw(); }
+    function clearPad() { strokes = []; redraw(); }
+
+    function getPos(e) {
+      const r = canvas.getBoundingClientRect();
+      const pt = e.touches ? e.touches[0] : e;
+      return {
+        x: Math.max(0, Math.min(320, Math.round((pt.clientX - r.left) * (320 / r.width)))),
+        y: Math.max(0, Math.min(220, Math.round((pt.clientY - r.top) * (220 / r.height))))
+      };
+    }
+
+    function startDraw(e) {
+      e.preventDefault();
+      drawing = true;
+      const p = getPos(e);
+      current = { c: penColor, w: penSize, p: [p.x, p.y] };
+      strokes.push(current);
+      redraw();
+    }
+    function moveDraw(e) {
+      if (!drawing || !current) return;
+      e.preventDefault();
+      const p = getPos(e);
+      const arr = current.p;
+      if (arr.length >= 2 && Math.abs(p.x - arr[arr.length - 2]) + Math.abs(p.y - arr[arr.length - 1]) < 3) return;
+      arr.push(p.x, p.y);
+      redraw();
+    }
+    function endDraw() { drawing = false; current = null; }
+
+    canvas.addEventListener("pointerdown", startDraw);
+    canvas.addEventListener("pointermove", moveDraw);
+    window.addEventListener("pointerup", endDraw);
+    canvas.addEventListener("touchstart", startDraw, { passive: false });
+    canvas.addEventListener("touchmove", moveDraw, { passive: false });
+    window.addEventListener("touchend", endDraw);
+
+    function drawStrokes(targetCtx, list) {
+      targetCtx.clearRect(0, 0, 320, 220);
+      for (const st of (list || [])) {
+        if (!st || !st.p || st.p.length < 2) continue;
+        targetCtx.strokeStyle = st.c || "#F472B6";
+        targetCtx.fillStyle = st.c || "#F472B6";
+        targetCtx.lineWidth = st.w || 3;
+        targetCtx.lineCap = "round";
+        targetCtx.lineJoin = "round";
+        if (st.p.length === 2) {
+          targetCtx.beginPath();
+          targetCtx.arc(st.p[0], st.p[1], (st.w || 3) / 2, 0, Math.PI * 2);
+          targetCtx.fill();
+        } else {
+          targetCtx.beginPath();
+          targetCtx.moveTo(st.p[0], st.p[1]);
+          for (let i = 2; i + 1 < st.p.length; i += 2) targetCtx.lineTo(st.p[i], st.p[i + 1]);
+          targetCtx.stroke();
+        }
+      }
+    }
+    function redraw() { drawStrokes(ctx, strokes); }
+
+    async function computeTopic(code) {
+      const clean = normCode(code).toLowerCase();
+      if (!clean) return "";
+      const data = new TextEncoder().encode(SALT + clean);
+      const buf = await crypto.subtle.digest("SHA-256", data);
+      const bytes = Array.from(new Uint8Array(buf)).slice(0, 12);
+      return "fh26_" + bytes.map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function compactStrokes(list) {
+      let out = (list || []).map(st => {
+        const pts = [];
+        let lx = -999, ly = -999;
+        for (let i = 0; i + 1 < st.p.length; i += 2) {
+          const x = st.p[i], y = st.p[i + 1];
+          if (i === 0 || i + 2 >= st.p.length || Math.abs(x - lx) + Math.abs(y - ly) >= 6) {
+            pts.push(x, y); lx = x; ly = y;
+          }
+        }
+        return { c: st.c, w: st.w, p: pts };
+      }).filter(st => st.p.length >= 2);
+
+      let step = 2;
+      while (JSON.stringify(out).length > 3300 && step <= 6) {
+        out = out.map(st => {
+          if (st.p.length <= 8) return st;
+          const r = [];
+          for (let i = 0; i + 1 < st.p.length; i += 2 * step) r.push(st.p[i], st.p[i + 1]);
+          if (r[r.length - 2] !== st.p[st.p.length - 2] || r[r.length - 1] !== st.p[st.p.length - 1]) {
+            r.push(st.p[st.p.length - 2], st.p[st.p.length - 1]);
+          }
+          return { c: st.c, w: st.w, p: r };
+        });
+        step++;
+      }
+      return out;
+    }
+
+    function setStatus(msg, cls) {
+      statusEl.textContent = msg;
+      statusEl.className = "status " + (cls || "");
+    }
+
+    function nowStamp() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    async function sendNote() {
+      const code = normCode(codeInput.value);
+      if (code.length < 4) { setStatus("Escribe el código de vinculación primero.", "err"); return; }
+      const text = msgInput.value.trim();
+      if (!text && strokes.length === 0) { setStatus("Dibuja algo o escribe un mensajito ♥", "err"); return; }
+
+      const btn = document.getElementById("sendBtn");
+      btn.disabled = true;
+      setStatus("Enviando notita...", "");
+      try {
+        localStorage.setItem("fh_code", code);
+        const topic = await computeTopic(code);
+        const payload = {
+          id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4),
+          from: (nameInput.value || "Amor").trim(),
+          text,
+          bg: cardBg,
+          ts: nowStamp(),
+          s: compactStrokes(strokes)
+        };
+        const resp = await fetch("https://ntfy.sh/" + topic, {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        setStatus("¡Enviada! Le llegará al PC en unos segundos ♥", "ok");
+        strokes = [];
+        redraw();
+        msgInput.value = "";
+        setTimeout(loadFeed, 1200);
+      } catch (e) {
+        setStatus("No se pudo enviar: " + e.message, "err");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function isLightHex(hex) {
+      const c = (hex || "#22222A").replace("#", "");
+      const r = parseInt(c.slice(0, 2), 16) || 34;
+      const g = parseInt(c.slice(2, 4), 16) || 34;
+      const b = parseInt(c.slice(4, 6), 16) || 42;
+      return (0.299 * r + 0.587 * g + 0.114 * b) > 150;
+    }
+
+    async function loadFeed() {
+      const code = normCode(codeInput.value);
+      if (code.length < 4) { feedEl.innerHTML = '<div class="status">Ingresa tu código para ver notitas.</div>'; return; }
+      try {
+        const topic = await computeTopic(code);
+        const resp = await fetch("https://ntfy.sh/" + topic + "/json?poll=1&since=all");
+        const raw = await resp.text();
+        const items = [];
+        for (const line of raw.split(/\r?\n/)) {
+          if (!line.trim()) continue;
+          try {
+            const env = JSON.parse(line);
+            if (env.event === "message" && env.message && env.message.trim().startsWith("{")) {
+              items.push(JSON.parse(env.message));
+            }
+          } catch {}
+        }
+        items.reverse();
+        feedEl.innerHTML = "";
+        if (items.length === 0) {
+          feedEl.innerHTML = '<div class="status">Todavía no hay notitas recientes. ¡Manda la primera!</div>';
+          return;
+        }
+        for (const it of items.slice(0, 12)) {
+          const light = isLightHex(it.bg);
+          const box = document.createElement("div");
+          box.className = "feed-item";
+          box.style.background = it.bg || "#22222A";
+          box.style.color = light ? "#2E2136" : "#FFFFFF";
+
+          const meta = document.createElement("div");
+          meta.className = "feed-meta";
+          meta.textContent = `♥ ${it.from || "Amor"} · ${it.ts || ""}`;
+          box.appendChild(meta);
+
+          if (it.s && it.s.length > 0) {
+            const c = document.createElement("canvas");
+            c.width = 320; c.height = 220;
+            c.className = "feed-canvas";
+            c.style.background = light ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.05)";
+            drawStrokes(c.getContext("2d"), it.s);
+            box.appendChild(c);
+          }
+          if (it.text) {
+            const p = document.createElement("div");
+            p.className = "feed-text";
+            p.textContent = it.text;
+            box.appendChild(p);
+          }
+          feedEl.appendChild(box);
+        }
+      } catch {
+        feedEl.innerHTML = '<div class="status err">No se pudo cargar el muro ahora.</div>';
+      }
+    }
+
+    if (initialCode.length >= 4) loadFeed();
+  </script>
+</body>
+</html>

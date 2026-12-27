@@ -30,6 +30,9 @@ namespace MiAmorApp
 
         public bool NotificationsEnabled { get; set; }
         public string UpdateRepo { get; set; }
+        public string NoteItCode { get; set; }
+        public string NoteItSenderName { get; set; }
+        public bool NoteItWidgetPinned { get; set; }
 
         public AppSettings()
         {
@@ -37,6 +40,9 @@ namespace MiAmorApp
             UseTransparentMode = false; FontScale = 1.0; SidebarHidden = false; GoogleClientId = ""; GoogleClientSecret = ""; GoogleRedirectUri = EnvLoader.DefaultRedirectUri; GoogleScopes = EnvLoader.DefaultScopes; GoogleRefreshToken = ""; GoogleEmail = ""; NotionToken = ""; NotionDatabaseId = ""; NotionDatabaseName = "";
             NotificationsEnabled = true;
             UpdateRepo = "AstrLumi/for-honey";
+            NoteItCode = "";
+            NoteItSenderName = "Amor";
+            NoteItWidgetPinned = false;
             TransparencyOpacity = 0.55;
             UseWindowsBlur = true;
             AlwaysOnTop = false;

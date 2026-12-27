@@ -128,6 +128,16 @@ namespace MiAmorApp
             {
                 settings.UpdateRepo = "AstrLumi/for-honey";
             }
+            if (string.IsNullOrWhiteSpace(settings.NoteItCode))
+            {
+                Random r = new Random();
+                settings.NoteItCode = "HONEY-" + r.Next(1000, 9999);
+                SaveSettings(settings);
+            }
+            if (string.IsNullOrWhiteSpace(settings.NoteItSenderName))
+            {
+                settings.NoteItSenderName = "Amor";
+            }
             EnvLoader.ApplyToSettings(settings);
             return settings;
         }

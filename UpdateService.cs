@@ -22,7 +22,7 @@ namespace MiAmorApp
 
     public static class UpdateService
     {
-        public const string CurrentVersion = "1.0.0";
+        public const string CurrentVersion = "1.1.0";
 
         private static readonly HttpClient Http = CreateClient();
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 10 * 1024 * 1024 };
