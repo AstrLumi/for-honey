@@ -174,7 +174,7 @@ namespace MiAmorApp
 
             if (hasDrawing)
             {
-                RenderStrokesOnCanvas(_drawCanvas, item.s, 260.0 / NoteItService.CanvasWidth, 179.0 / NoteItService.CanvasHeight);
+                RenderStrokesOnCanvas(_drawCanvas, item.s, 260.0 / NoteItService.CanvasWidth, 179.0 / NoteItService.CanvasHeight, bgHex);
             }
 
             if (string.IsNullOrWhiteSpace(item.text))
@@ -189,13 +189,15 @@ namespace MiAmorApp
             }
         }
 
-        public static void RenderStrokesOnCanvas(Canvas canvas, List<NoteItStroke> strokes, double scaleX, double scaleY)
+        public static void RenderStrokesOnCanvas(Canvas canvas, List<NoteItStroke> strokes, double scaleX, double scaleY, string cardBgHex)
         {
             if (canvas == null || strokes == null) return;
+            string eraseHex = string.IsNullOrWhiteSpace(cardBgHex) ? "#22222A" : cardBgHex;
             foreach (NoteItStroke st in strokes)
             {
                 if (st == null || st.p == null || st.p.Count < 2) continue;
-                SolidColorBrush brush = UiHelpers.Hex(string.IsNullOrWhiteSpace(st.c) ? "#F472B6" : st.c);
+                string colHex = (st.c == "ERASE") ? eraseHex : (string.IsNullOrWhiteSpace(st.c) ? "#F472B6" : st.c);
+                SolidColorBrush brush = UiHelpers.Hex(colHex);
                 double thickness = Math.Max(1.5, (st.w > 0 ? st.w : 3.0) * scaleX);
 
                 if (st.p.Count == 2)
@@ -352,7 +354,7 @@ namespace MiAmorApp
                     Margin = new Thickness(0, 0, 0, string.IsNullOrWhiteSpace(item.text) ? 0 : 6)
                 };
                 Canvas miniCanvas = new Canvas { Width = w, Height = h };
-                NoteItWidgetWindow.RenderStrokesOnCanvas(miniCanvas, item.s, w / NoteItService.CanvasWidth, h / NoteItService.CanvasHeight);
+                NoteItWidgetWindow.RenderStrokesOnCanvas(miniCanvas, item.s, w / NoteItService.CanvasWidth, h / NoteItService.CanvasHeight, bgHex);
                 cw.Child = miniCanvas;
                 pvStack.Children.Add(cw);
             }

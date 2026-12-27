@@ -17,17 +17,23 @@ namespace MiAmorApp
 
         private Canvas _padCanvas;
         private Border _padBorder;
+        private StackPanel _drawSection;
+        private Border _textOnlyCard;
         private TextBox _padTextBox;
         private TextBlock _noteItStatus;
         private StackPanel _noteItFeedPanel;
+        private Button _penModeBtn;
+        private Button _eraserModeBtn;
 
         private List<NoteItStroke> _draftStrokes = new List<NoteItStroke>();
         private NoteItStroke _currentStroke;
         private Polyline _currentPolyline;
         private bool _isDrawing = false;
 
+        private string _noteItMode = "draw"; // "draw" (dibujar + texto) o "text" (solo escribir)
+        private bool _isEraserActive = false;
         private string _penColor = "#F472B6";
-        private double _penSize = 4.0;
+        private double _penSize = 4.5;
         private string _cardBgColor = "#22222A";
 
         private static readonly string[] PenPalette = new string[]
@@ -124,19 +130,19 @@ namespace MiAmorApp
             Grid.SetRow(linkBar, 0);
             root.Children.Add(linkBar);
 
-            // ----- Cuerpo 2 columnas: Lienzo para enviar (izq) + Muro de notitas (der) -----
+            // ----- Cuerpo 2 columnas: Compositor (izq) + Muro (der) -----
             Grid body = new Grid();
-            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(UiHelpers.FS(375)) });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(UiHelpers.FS(390)) });
             body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
             body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            // IZQUIERDA: Dibujar y escribir notita
+            // IZQUIERDA: Compositor (Escribir o Dibujar + Goma)
             Border composer = UiHelpers.Tile(new Thickness(16), 16);
+            ScrollViewer compScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             StackPanel cs = new StackPanel();
-            cs.Children.Add(UiHelpers.Label("Mandar una notita o dibujo", 15, UiHelpers.TextC, FontWeights.SemiBold));
 
-            // Paleta de lápiz + fondo
-            DockPanel paletteRow = new DockPanel { Margin = new Thickness(0, 10, 0, 8) };
+            DockPanel topMode = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            // Selector de fondo de tarjeta siempre visible
             StackPanel bgDots = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             bgDots.Children.Add(UiHelpers.Label("Fondo:", 11, UiHelpers.SubC, FontWeights.Normal));
             foreach (string bgHex in CardBgPalette)
@@ -144,25 +150,66 @@ namespace MiAmorApp
                 string bh = bgHex;
                 Border dot = new Border
                 {
-                    Width = 16,
-                    Height = 16,
-                    CornerRadius = new CornerRadius(4),
+                    Width = 17,
+                    Height = 17,
+                    CornerRadius = new CornerRadius(5),
                     Background = UiHelpers.Hex(bh),
                     BorderBrush = UiHelpers.Hex(UiHelpers.AccentC),
                     BorderThickness = new Thickness(1),
                     Margin = new Thickness(5, 0, 0, 0),
                     Cursor = Cursors.Hand,
-                    ToolTip = "Cambiar color de la tarjeta"
+                    ToolTip = "Cambiar color de fondo de la notita"
                 };
                 dot.MouseLeftButtonUp += delegate
                 {
                     _cardBgColor = bh;
-                    if (_padBorder != null) _padBorder.Background = UiHelpers.Hex(bh);
+                    ApplyComposerCardBg();
                 };
                 bgDots.Children.Add(dot);
             }
             DockPanel.SetDock(bgDots, Dock.Right);
-            paletteRow.Children.Add(bgDots);
+            topMode.Children.Add(bgDots);
+
+            // Chips de modo: Dibujar / Escribir
+            FrameworkElement modeChips = UiHelpers.Chips(
+                new string[] { "draw", "text" },
+                new string[] { "Dibujar", "Solo escribir" },
+                _noteItMode,
+                delegate(string m)
+                {
+                    _noteItMode = m;
+                    UpdateNoteItComposerMode();
+                });
+            topMode.Children.Add(modeChips);
+            cs.Children.Add(topMode);
+
+            _cardBgColor = UiHelpers.TileBgHex;
+
+            // --- SECCIÓN DE DIBUJO (Lápiz, Goma de borrar, Colores, Lienzo) ---
+            _drawSection = new StackPanel();
+
+            // Paleta de lápiz + botones Lápiz / Goma de borrar
+            DockPanel penBar = new DockPanel { Margin = new Thickness(0, 2, 0, 8) };
+            StackPanel toolToggle = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            _penModeBtn = UiHelpers.BtnIcon("\uE70F", "Lápiz", "subtle", delegate
+            {
+                _isEraserActive = false;
+                UpdatePenEraserStyle();
+            });
+            _penModeBtn.Padding = new Thickness(9, 4, 9, 4);
+            _penModeBtn.Margin = new Thickness(0, 0, 5, 0);
+            toolToggle.Children.Add(_penModeBtn);
+
+            _eraserModeBtn = UiHelpers.BtnIcon("\uE75C", "Goma", "subtle", delegate
+            {
+                _isEraserActive = true;
+                UpdatePenEraserStyle();
+            });
+            _eraserModeBtn.Padding = new Thickness(9, 4, 9, 4);
+            _eraserModeBtn.ToolTip = "Goma de borrar para borrar trazos del dibujo";
+            toolToggle.Children.Add(_eraserModeBtn);
+            DockPanel.SetDock(toolToggle, Dock.Right);
+            penBar.Children.Add(toolToggle);
 
             StackPanel penDots = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             foreach (string hex in PenPalette)
@@ -179,14 +226,18 @@ namespace MiAmorApp
                     Margin = new Thickness(0, 0, 5, 0),
                     Cursor = Cursors.Hand
                 };
-                dot.MouseLeftButtonUp += delegate { _penColor = ph; };
+                dot.MouseLeftButtonUp += delegate
+                {
+                    _penColor = ph;
+                    _isEraserActive = false;
+                    UpdatePenEraserStyle();
+                };
                 penDots.Children.Add(dot);
             }
-            paletteRow.Children.Add(penDots);
-            cs.Children.Add(paletteRow);
+            penBar.Children.Add(penDots);
+            _drawSection.Children.Add(penBar);
 
             // Lienzo interactivo 320x220
-            _cardBgColor = UiHelpers.TileBgHex;
             _padBorder = new Border
             {
                 Width = NoteItService.CanvasWidth,
@@ -210,17 +261,17 @@ namespace MiAmorApp
             _padCanvas.MouseLeftButtonUp += OnPadMouseUp;
             _padCanvas.MouseLeave += delegate { _isDrawing = false; };
             _padBorder.Child = _padCanvas;
-            cs.Children.Add(_padBorder);
+            _drawSection.Children.Add(_padBorder);
 
-            // Controles del lienzo (grosor, deshacer, limpiar)
-            StackPanel toolsRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 8) };
+            // Controles de grosor + deshacer + limpiar
+            StackPanel toolsRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 10) };
             Button thinBtn = UiHelpers.Btn("Fino", "subtle", delegate { _penSize = 2.5; });
             thinBtn.Margin = new Thickness(0, 0, 6, 0);
             toolsRow.Children.Add(thinBtn);
             Button medBtn = UiHelpers.Btn("Medio", "subtle", delegate { _penSize = 4.5; });
             medBtn.Margin = new Thickness(0, 0, 6, 0);
             toolsRow.Children.Add(medBtn);
-            Button thickBtn = UiHelpers.Btn("Grueso", "subtle", delegate { _penSize = 7.5; });
+            Button thickBtn = UiHelpers.Btn("Grueso", "subtle", delegate { _penSize = 8.0; });
             thickBtn.Margin = new Thickness(0, 0, 10, 0);
             toolsRow.Children.Add(thickBtn);
             Button undoBtn = UiHelpers.Btn("Deshacer", "ghost", delegate
@@ -238,21 +289,38 @@ namespace MiAmorApp
                 _draftStrokes.Clear();
                 RedrawDraftCanvas();
             }));
-            cs.Children.Add(toolsRow);
+            _drawSection.Children.Add(toolsRow);
+            cs.Children.Add(_drawSection);
 
-            // Mensaje escrito opcional
+            // --- SECCIÓN ESCRITA (visible siempre, y se agranda estilo tarjeta en modo "Solo escribir") ---
+            TextBlock writeLbl = UiHelpers.Label("Escribe tu notita:", 12, UiHelpers.SubC, FontWeights.Medium);
+            writeLbl.Margin = new Thickness(0, 0, 0, 5);
+            cs.Children.Add(writeLbl);
+
+            _textOnlyCard = new Border
+            {
+                CornerRadius = new CornerRadius(14),
+                Background = Brushes.Transparent,
+                Margin = new Thickness(0, 0, 0, 10)
+            };
             _padTextBox = UiHelpers.Input("");
-            _padTextBox.ToolTip = "Escribe una notita bonita (opcional si hiciste un dibujo)";
-            _padTextBox.Margin = new Thickness(0, 0, 0, 8);
-            cs.Children.Add(_padTextBox);
+            _padTextBox.AcceptsReturn = true;
+            _padTextBox.TextWrapping = TextWrapping.Wrap;
+            _padTextBox.VerticalContentAlignment = VerticalAlignment.Top;
+            _padTextBox.ToolTip = "Escribe aquí una notita bonita";
+            _textOnlyCard.Child = _padTextBox;
+            cs.Children.Add(_textOnlyCard);
 
             Button sendBtn = UiHelpers.BtnIcon("\uE724", "Enviar notita ♥", "primary", null);
             sendBtn.Click += async delegate
             {
                 string msg = _padTextBox.Text.Trim();
-                if (msg.Length == 0 && _draftStrokes.Count == 0)
+                bool includeDrawing = (_noteItMode == "draw") && _draftStrokes.Count > 0;
+                if (msg.Length == 0 && !includeDrawing)
                 {
-                    _noteItStatus.Text = "Dibuja algo o escribe un mensajito primero.";
+                    _noteItStatus.Text = _noteItMode == "text"
+                        ? "Escribe una notita primero."
+                        : "Dibuja algo o escribe un mensajito primero.";
                     return;
                 }
                 sendBtn.IsEnabled = false;
@@ -263,7 +331,7 @@ namespace MiAmorApp
                     text = msg,
                     bg = _cardBgColor,
                     ts = DateTime.Now.ToString("dd/MM HH:mm"),
-                    s = new List<NoteItStroke>(_draftStrokes)
+                    s = includeDrawing ? new List<NoteItStroke>(_draftStrokes) : new List<NoteItStroke>()
                 };
                 string err = await NoteItService.SendNoteItAsync(_settings.NoteItCode, item);
                 if (err != null)
@@ -276,7 +344,7 @@ namespace MiAmorApp
                     _draftStrokes.Clear();
                     RedrawDraftCanvas();
                     _padTextBox.Text = "";
-                    _noteItStatus.Text = "¡Notita enviada! Aparecerá en el PC vinculado en segundos.";
+                    _noteItStatus.Text = "¡Notita enviada! Le aparecerá el aviso en su PC en segundos.";
                 }
                 sendBtn.IsEnabled = true;
             };
@@ -286,7 +354,8 @@ namespace MiAmorApp
             _noteItStatus.Margin = new Thickness(0, 8, 0, 0);
             cs.Children.Add(_noteItStatus);
 
-            composer.Child = cs;
+            compScroll.Content = cs;
+            composer.Child = compScroll;
             Grid.SetColumn(composer, 0);
             body.Children.Add(composer);
 
@@ -315,24 +384,72 @@ namespace MiAmorApp
             Grid.SetRow(body, 1);
             root.Children.Add(body);
 
+            UpdatePenEraserStyle();
+            UpdateNoteItComposerMode();
             RedrawDraftCanvas();
             RenderNoteItFeed();
             return root;
+        }
+
+        private void ApplyComposerCardBg()
+        {
+            if (_padBorder != null) _padBorder.Background = UiHelpers.Hex(_cardBgColor);
+            if (_noteItMode == "text" && _padTextBox != null)
+            {
+                bool lightBg = NoteItWidgetWindow.IsLightColor(_cardBgColor);
+                _padTextBox.Background = UiHelpers.Hex(_cardBgColor);
+                _padTextBox.Foreground = UiHelpers.Hex(lightBg ? "#2E2136" : "#FFFFFF");
+            }
+            RedrawDraftCanvas();
+        }
+
+        private void UpdateNoteItComposerMode()
+        {
+            if (_drawSection == null || _padTextBox == null) return;
+            bool textOnly = (_noteItMode == "text");
+            _drawSection.Visibility = textOnly ? Visibility.Collapsed : Visibility.Visible;
+
+            if (textOnly)
+            {
+                _padTextBox.MinHeight = 200;
+                _padTextBox.FontSize = UiHelpers.FS(16);
+                ApplyComposerCardBg();
+                _padTextBox.Focus();
+            }
+            else
+            {
+                _padTextBox.MinHeight = 52;
+                _padTextBox.FontSize = UiHelpers.FS(13);
+                _padTextBox.ClearValue(Control.BackgroundProperty);
+                _padTextBox.ClearValue(Control.ForegroundProperty);
+            }
+        }
+
+        private void UpdatePenEraserStyle()
+        {
+            if (_penModeBtn == null || _eraserModeBtn == null) return;
+            _penModeBtn.Background = !_isEraserActive ? UiHelpers.ActiveNavBrush() : UiHelpers.SurfaceBrush();
+            _penModeBtn.BorderBrush = !_isEraserActive ? UiHelpers.Hex(UiHelpers.AccentC) : UiHelpers.BorderBrushSubtle();
+            _eraserModeBtn.Background = _isEraserActive ? UiHelpers.ActiveNavBrush() : UiHelpers.SurfaceBrush();
+            _eraserModeBtn.BorderBrush = _isEraserActive ? UiHelpers.Hex("#F472B6") : UiHelpers.BorderBrushSubtle();
         }
 
         private void OnPadMouseDown(object sender, MouseButtonEventArgs e)
         {
             _isDrawing = true;
             Point pt = e.GetPosition(_padCanvas);
-            _currentStroke = new NoteItStroke { c = _penColor, w = _penSize };
+            string strokeCol = _isEraserActive ? "ERASE" : _penColor;
+            double strokeWidth = _isEraserActive ? Math.Max(14.0, _penSize * 2.8) : _penSize;
+
+            _currentStroke = new NoteItStroke { c = strokeCol, w = strokeWidth };
             _currentStroke.p.Add((int)Math.Round(pt.X));
             _currentStroke.p.Add((int)Math.Round(pt.Y));
             _draftStrokes.Add(_currentStroke);
 
             _currentPolyline = new Polyline
             {
-                Stroke = UiHelpers.Hex(_penColor),
-                StrokeThickness = _penSize,
+                Stroke = UiHelpers.Hex(_isEraserActive ? _cardBgColor : _penColor),
+                StrokeThickness = strokeWidth,
                 StrokeStartLineCap = PenLineCap.Round,
                 StrokeEndLineCap = PenLineCap.Round,
                 StrokeLineJoin = PenLineJoin.Round
@@ -370,7 +487,7 @@ namespace MiAmorApp
         {
             if (_padCanvas == null) return;
             _padCanvas.Children.Clear();
-            NoteItWidgetWindow.RenderStrokesOnCanvas(_padCanvas, _draftStrokes, 1.0, 1.0);
+            NoteItWidgetWindow.RenderStrokesOnCanvas(_padCanvas, _draftStrokes, 1.0, 1.0, _cardBgColor);
         }
 
         private void AddToNoteItHistory(NoteItItem item, bool showPopupIfNew)
@@ -383,7 +500,7 @@ namespace MiAmorApp
             NoteItService.SaveHistory(_noteItHistory);
 
             if (_page == "noteit") RenderNoteItFeed();
-            if (showPopupIfNew) ShowNoteItPopup(item);
+            if (showPopupIfNew) ShowNoteItToast(item);
         }
 
         private async Task PollNoteItAsync(bool manual)
@@ -405,12 +522,10 @@ namespace MiAmorApp
                 if (_noteItHistory.Count > 40) _noteItHistory.RemoveRange(40, _noteItHistory.Count - 40);
                 NoteItService.SaveHistory(_noteItHistory);
                 if (_page == "noteit") RenderNoteItFeed();
-                // Si el widget flotante ya está visible en pantalla, actualízalo también
                 if (_noteItWidget != null && _noteItWidget.IsVisible)
                 {
                     _noteItWidget.UpdateContent(newestNew);
                 }
-                // Mostrar la notificación emergente "Tienes una nueva nota!! <3" con la mini imagen del NoteIt
                 ShowNoteItToast(newestNew);
             }
             else if (manual && _noteItStatus != null)
@@ -485,7 +600,7 @@ namespace MiAmorApp
             if (_noteItHistory.Count == 0)
             {
                 _noteItFeedPanel.Children.Add(UiHelpers.Label(
-                    "Todavía no hay notitas aquí.\n\n1. Comparte tu código (" + _settings.NoteItCode + ") con la otra persona o abre el Link iPhone en Safari.\n2. Dibuja o escribe algo lindo y pulsa Enviar ♥.",
+                    "Todavía no hay notitas aquí.\n\n1. Comparte tu código (" + _settings.NoteItCode + ") con la otra persona o abre el Link iPhone en Safari.\n2. Elige Dibujar o Solo escribir, y pulsa Enviar ♥.",
                     12.5, UiHelpers.SubC, FontWeights.Normal));
                 return;
             }
@@ -541,7 +656,7 @@ namespace MiAmorApp
                         Margin = new Thickness(0, 0, 0, 6)
                     };
                     Canvas c = new Canvas { Width = 256, Height = 176 };
-                    NoteItWidgetWindow.RenderStrokesOnCanvas(c, item.s, 256.0 / NoteItService.CanvasWidth, 176.0 / NoteItService.CanvasHeight);
+                    NoteItWidgetWindow.RenderStrokesOnCanvas(c, item.s, 256.0 / NoteItService.CanvasWidth, 176.0 / NoteItService.CanvasHeight, bgHex);
                     cw.Child = c;
                     sp.Children.Add(cw);
                 }

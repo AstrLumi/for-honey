@@ -22,7 +22,7 @@ namespace MiAmorApp
 
     public static class UpdateService
     {
-        public const string CurrentVersion = "1.2.0";
+        public const string CurrentVersion = "1.3.0";
         public const string DefaultRepo = "AstrLumi/for-honey";
 
         private static readonly HttpClient Http = CreateClient();

@@ -82,6 +82,16 @@
       padding: 8px 11px;
       font-size: 12.5px;
     }
+    .btn.subtle.active {
+      background: rgba(192,132,252,0.28);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn.subtle.eraser-active {
+      background: rgba(244,114,182,0.28);
+      border-color: var(--heart);
+      color: #fff;
+    }
     .canvas-wrap {
       width: 100%;
       aspect-ratio: 320 / 220;
@@ -102,7 +112,7 @@
     }
     .dot.active { border-color: #fff; transform: scale(1.14); box-shadow: 0 0 0 2px var(--accent); }
     .bg-dot { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--accent); cursor: pointer; }
-    .tools { display: flex; gap: 6px; justify-content: space-between; margin: 10px 0; }
+    .tools { display: flex; gap: 6px; justify-content: space-between; margin: 10px 0; flex-wrap: wrap; }
     .status { font-size: 12.5px; color: var(--sub); margin-top: 8px; text-align: center; min-height: 18px; }
     .status.ok { color: #86EFAC; }
     .status.err { color: #FCA5A5; }
@@ -116,6 +126,8 @@
     .feed-canvas { width: 100%; aspect-ratio: 320/220; border-radius: 10px; display: block; margin-bottom: 6px; }
     .feed-text { font-size: 14px; line-height: 1.35; white-space: pre-wrap; word-break: break-word; }
     .tip { font-size: 11.5px; color: var(--sub); text-align: center; opacity: 0.8; }
+    .hidden { display: none !important; }
+    textarea.text-only-mode { min-height: 170px; font-size: 17px; padding: 16px; border-color: rgba(192,132,252,0.45); }
   </style>
 </head>
 <body>
@@ -139,28 +151,44 @@
     </div>
 
     <div class="tile">
+      <!-- Modo Dibujar / Solo escribir + Fondo -->
       <div class="palette">
-        <div class="dots" id="penDots"></div>
+        <div class="row">
+          <button class="btn subtle active" id="modeDrawBtn" onclick="setMode('draw')">Dibujar</button>
+          <button class="btn subtle" id="modeTextBtn" onclick="setMode('text')">Solo escribir</button>
+        </div>
         <div class="dots" id="bgDots"></div>
       </div>
 
-      <div class="canvas-wrap" id="canvasWrap">
-        <canvas id="pad" width="320" height="220"></canvas>
+      <!-- Sección de dibujo con Lápiz + Goma de borrar -->
+      <div id="drawSection">
+        <div class="palette">
+          <div class="dots" id="penDots"></div>
+          <div class="row">
+            <button class="btn subtle active" id="penBtn" onclick="setEraser(false)">Lápiz</button>
+            <button class="btn subtle" id="eraserBtn" onclick="setEraser(true)">Goma</button>
+          </div>
+        </div>
+
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="pad" width="320" height="220"></canvas>
+        </div>
+
+        <div class="tools">
+          <div class="row">
+            <button class="btn subtle" onclick="setSize(2.5)">Fino</button>
+            <button class="btn subtle" onclick="setSize(4.5)">Medio</button>
+            <button class="btn subtle" onclick="setSize(8)">Grueso</button>
+          </div>
+          <div class="row">
+            <button class="btn subtle" onclick="undo()">Deshacer</button>
+            <button class="btn subtle" onclick="clearPad()">Limpiar</button>
+          </div>
+        </div>
       </div>
 
-      <div class="tools">
-        <div class="row">
-          <button class="btn subtle" onclick="setSize(2.5)">Fino</button>
-          <button class="btn subtle" onclick="setSize(4.5)">Medio</button>
-          <button class="btn subtle" onclick="setSize(8)">Grueso</button>
-        </div>
-        <div class="row">
-          <button class="btn subtle" onclick="undo()">Deshacer</button>
-          <button class="btn subtle" onclick="clearPad()">Limpiar</button>
-        </div>
-      </div>
-
-      <textarea id="msgInput" rows="2" placeholder="Escribe una notita bonita (opcional si dibujaste)..."></textarea>
+      <label for="msgInput" style="margin-top:4px">Escribe tu notita:</label>
+      <textarea id="msgInput" rows="2" placeholder="Escribe un mensajito bonito aquí..."></textarea>
       <button class="btn" id="sendBtn" style="width:100%;margin-top:10px;padding:12px" onclick="sendNote()">Enviar al PC ♥</button>
       <div class="status" id="status"></div>
     </div>
@@ -184,6 +212,7 @@
     const canvas = document.getElementById("pad");
     const ctx = canvas.getContext("2d");
     const canvasWrap = document.getElementById("canvasWrap");
+    const drawSection = document.getElementById("drawSection");
     const codeInput = document.getElementById("codeInput");
     const nameInput = document.getElementById("nameInput");
     const msgInput = document.getElementById("msgInput");
@@ -191,6 +220,8 @@
     const statusEl = document.getElementById("status");
     const feedEl = document.getElementById("feed");
 
+    let mode = "draw";
+    let eraser = false;
     let penColor = PEN_COLORS[0];
     let penSize = 4.5;
     let cardBg = BG_COLORS[0];
@@ -200,7 +231,6 @@
 
     function normCode(c) { return (c || "").trim().toUpperCase().replace(/\s+/g, ""); }
 
-    // Init from ?code= or localStorage
     const params = new URLSearchParams(location.search);
     const initialCode = normCode(params.get("code") || localStorage.getItem("fh_code") || "");
     const initialName = localStorage.getItem("fh_name") || "Amor";
@@ -220,7 +250,31 @@
       codeBadge.textContent = c ? c : "Sin código";
     }
 
-    // Build palettes
+    function setMode(m) {
+      mode = m;
+      document.getElementById("modeDrawBtn").classList.toggle("active", m === "draw");
+      document.getElementById("modeTextBtn").classList.toggle("active", m === "text");
+      drawSection.classList.toggle("hidden", m === "text");
+      msgInput.classList.toggle("text-only-mode", m === "text");
+      applyBgToTextOnly();
+    }
+
+    function applyBgToTextOnly() {
+      if (mode === "text") {
+        msgInput.style.background = cardBg;
+        msgInput.style.color = isLightHex(cardBg) ? "#2E2136" : "#FFFFFF";
+      } else {
+        msgInput.style.background = "";
+        msgInput.style.color = "";
+      }
+    }
+
+    function setEraser(on) {
+      eraser = on;
+      document.getElementById("penBtn").classList.toggle("active", !on);
+      document.getElementById("eraserBtn").classList.toggle("eraser-active", on);
+    }
+
     const penDots = document.getElementById("penDots");
     PEN_COLORS.forEach((hex, idx) => {
       const d = document.createElement("div");
@@ -228,6 +282,7 @@
       d.style.background = hex;
       d.onclick = () => {
         penColor = hex;
+        setEraser(false);
         penDots.querySelectorAll(".dot").forEach(x => x.classList.remove("active"));
         d.classList.add("active");
       };
@@ -239,7 +294,12 @@
       const d = document.createElement("div");
       d.className = "bg-dot";
       d.style.background = hex;
-      d.onclick = () => { cardBg = hex; canvasWrap.style.background = hex; };
+      d.onclick = () => {
+        cardBg = hex;
+        canvasWrap.style.background = hex;
+        applyBgToTextOnly();
+        redraw();
+      };
       bgDots.appendChild(d);
     });
 
@@ -260,7 +320,9 @@
       e.preventDefault();
       drawing = true;
       const p = getPos(e);
-      current = { c: penColor, w: penSize, p: [p.x, p.y] };
+      const col = eraser ? "ERASE" : penColor;
+      const w = eraser ? Math.max(14, penSize * 2.8) : penSize;
+      current = { c: col, w, p: [p.x, p.y] };
       strokes.push(current);
       redraw();
     }
@@ -282,12 +344,14 @@
     canvas.addEventListener("touchmove", moveDraw, { passive: false });
     window.addEventListener("touchend", endDraw);
 
-    function drawStrokes(targetCtx, list) {
+    function drawStrokes(targetCtx, list, bgHex) {
       targetCtx.clearRect(0, 0, 320, 220);
+      const eraseCol = bgHex || "#22222A";
       for (const st of (list || [])) {
         if (!st || !st.p || st.p.length < 2) continue;
-        targetCtx.strokeStyle = st.c || "#F472B6";
-        targetCtx.fillStyle = st.c || "#F472B6";
+        const col = st.c === "ERASE" ? eraseCol : (st.c || "#F472B6");
+        targetCtx.strokeStyle = col;
+        targetCtx.fillStyle = col;
         targetCtx.lineWidth = st.w || 3;
         targetCtx.lineCap = "round";
         targetCtx.lineJoin = "round";
@@ -303,7 +367,7 @@
         }
       }
     }
-    function redraw() { drawStrokes(ctx, strokes); }
+    function redraw() { drawStrokes(ctx, strokes, cardBg); }
 
     async function computeTopic(code) {
       const clean = normCode(code).toLowerCase();
@@ -358,7 +422,8 @@
       const code = normCode(codeInput.value);
       if (code.length < 4) { setStatus("Escribe el código de vinculación primero.", "err"); return; }
       const text = msgInput.value.trim();
-      if (!text && strokes.length === 0) { setStatus("Dibuja algo o escribe un mensajito ♥", "err"); return; }
+      const includeDrawing = (mode === "draw") && strokes.length > 0;
+      if (!text && !includeDrawing) { setStatus(mode === "text" ? "Escribe un mensajito ♥" : "Dibuja algo o escribe un mensajito ♥", "err"); return; }
 
       const btn = document.getElementById("sendBtn");
       btn.disabled = true;
@@ -372,7 +437,7 @@
           text,
           bg: cardBg,
           ts: nowStamp(),
-          s: compactStrokes(strokes)
+          s: includeDrawing ? compactStrokes(strokes) : []
         };
         const resp = await fetch("https://ntfy.sh/" + topic, {
           method: "POST",
@@ -423,10 +488,11 @@
           return;
         }
         for (const it of items.slice(0, 12)) {
-          const light = isLightHex(it.bg);
+          const bg = it.bg || "#22222A";
+          const light = isLightHex(bg);
           const box = document.createElement("div");
           box.className = "feed-item";
-          box.style.background = it.bg || "#22222A";
+          box.style.background = bg;
           box.style.color = light ? "#2E2136" : "#FFFFFF";
 
           const meta = document.createElement("div");
@@ -438,8 +504,8 @@
             const c = document.createElement("canvas");
             c.width = 320; c.height = 220;
             c.className = "feed-canvas";
-            c.style.background = light ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.05)";
-            drawStrokes(c.getContext("2d"), it.s);
+            c.style.background = bg;
+            drawStrokes(c.getContext("2d"), it.s, bg);
             box.appendChild(c);
           }
           if (it.text) {
