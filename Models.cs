@@ -5,6 +5,7 @@ namespace MiAmorApp
 {
     public class AppSettings
     {
+        public string ThemeMode { get; set; } // "dark", "light", "purple"
         public bool UseTransparentMode { get; set; }
         public double TransparencyOpacity { get; set; }
         public bool UseWindowsBlur { get; set; }
@@ -31,6 +32,7 @@ namespace MiAmorApp
 
         public AppSettings()
         {
+            ThemeMode = "dark";
             UseTransparentMode = false; FontScale = 1.0; SidebarHidden = false; GoogleClientId = ""; GoogleClientSecret = ""; GoogleRedirectUri = EnvLoader.DefaultRedirectUri; GoogleScopes = EnvLoader.DefaultScopes; GoogleRefreshToken = ""; GoogleEmail = ""; NotionToken = ""; NotionDatabaseId = ""; NotionDatabaseName = "";
             NotificationsEnabled = true;
             TransparencyOpacity = 0.55;

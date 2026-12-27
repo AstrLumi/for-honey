@@ -199,13 +199,14 @@ namespace MiAmorApp
 
             foreach (string raw in _lolData.PatchHighlights)
             {
+                bool light = UiHelpers.IsLight();
                 string tag = "NOVEDAD";
-                string tagColor = "#A78BFA";
+                string tagColor = light ? "#6D28D9" : "#A78BFA";
                 string text = raw;
-                if (raw.StartsWith("BUFF ")) { tag = "BUFF"; tagColor = "#34D399"; text = raw.Substring(5); }
-                else if (raw.StartsWith("NERF ")) { tag = "NERF"; tagColor = "#F87171"; text = raw.Substring(5); }
-                else if (raw.StartsWith("Mapa")) { tag = "MAPA"; tagColor = "#60A5FA"; }
-                else if (raw.StartsWith("Ajustes")) { tag = "SISTEMA"; tagColor = "#FBBF24"; }
+                if (raw.StartsWith("BUFF ")) { tag = "BUFF"; tagColor = light ? "#15803D" : "#34D399"; text = raw.Substring(5); }
+                else if (raw.StartsWith("NERF ")) { tag = "NERF"; tagColor = light ? "#DC2626" : "#F87171"; text = raw.Substring(5); }
+                else if (raw.StartsWith("Mapa")) { tag = "MAPA"; tagColor = light ? "#2563EB" : "#60A5FA"; }
+                else if (raw.StartsWith("Ajustes")) { tag = "SISTEMA"; tagColor = light ? "#B45309" : "#FBBF24"; }
 
                 DockPanel row = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
                 Border chip = new Border

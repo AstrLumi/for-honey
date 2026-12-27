@@ -119,6 +119,11 @@ namespace MiAmorApp
             {
                 settings.OllamaEndpoint = "http://localhost:11434/api/chat";
             }
+            if (string.IsNullOrWhiteSpace(settings.ThemeMode) ||
+                (settings.ThemeMode != "dark" && settings.ThemeMode != "light" && settings.ThemeMode != "purple"))
+            {
+                settings.ThemeMode = "dark";
+            }
             EnvLoader.ApplyToSettings(settings);
             return settings;
         }

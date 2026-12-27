@@ -136,6 +136,7 @@ namespace MiAmorApp
 
         private void ApplyThemeStatics()
         {
+            UiHelpers.ApplyPalette(_settings.ThemeMode);
             UiHelpers.Scale = _settings.FontScale;
             UiHelpers.Transparent = _settings.UseTransparentMode;
             UiHelpers.CardAlpha = _settings.TransparencyOpacity;
@@ -222,7 +223,7 @@ namespace MiAmorApp
             _rootBorder = new Border();
             _rootBorder.CornerRadius = new CornerRadius(20);
             _rootBorder.Background = UiHelpers.WindowBrush();
-            _rootBorder.BorderBrush = UiHelpers.HexA("#FFFFFF", 28);
+            _rootBorder.BorderBrush = UiHelpers.BorderBrushSubtle();
             _rootBorder.BorderThickness = new Thickness(1);
             _rootBorder.Padding = new Thickness(10);
 
@@ -282,7 +283,7 @@ namespace MiAmorApp
             {
                 Text = "\u2665",
                 FontSize = UiHelpers.FS(16),
-                Foreground = UiHelpers.Hex("#F472B6"),
+                Foreground = UiHelpers.Hex(UiHelpers.HeartHex),
                 VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(0, 2, 7, 0)
             };
@@ -357,7 +358,7 @@ namespace MiAmorApp
 
             // Mensajito diario (arriba a la derecha)
             Border pill = new Border();
-            pill.Background = UiHelpers.HexA(UiHelpers.AccentC, 38);
+            pill.Background = UiHelpers.PillBgBrush();
             pill.CornerRadius = new CornerRadius(12);
             pill.Padding = new Thickness(12, 5, 12, 5);
             pill.Margin = new Thickness(10, 0, 10, 0);
@@ -365,11 +366,11 @@ namespace MiAmorApp
             pill.VerticalAlignment = VerticalAlignment.Center;
             pill.ToolTip = "Clic para ver otro mensaje";
             StackPanel ps = new StackPanel { Orientation = Orientation.Horizontal };
-            ps.Children.Add(new TextBlock { Text = "\u2665 ", Foreground = UiHelpers.Hex("#F472B6"), FontSize = UiHelpers.FS(13), VerticalAlignment = VerticalAlignment.Center });
+            ps.Children.Add(new TextBlock { Text = "\u2665 ", Foreground = UiHelpers.Hex(UiHelpers.HeartHex), FontSize = UiHelpers.FS(13), VerticalAlignment = VerticalAlignment.Center });
             _dailyText = new TextBlock
             {
                 Text = DailyMessages.GetTodayMessage(_dailyOffset),
-                Foreground = UiHelpers.Hex("#FBE4FF"),
+                Foreground = UiHelpers.Hex(UiHelpers.PillTextC),
                 FontSize = UiHelpers.FS(12.5),
                 FontWeight = FontWeights.SemiBold,
                 VerticalAlignment = VerticalAlignment.Center
@@ -406,8 +407,8 @@ namespace MiAmorApp
             foreach (KeyValuePair<string, Button> kv in _navButtons)
             {
                 bool active = kv.Key == key;
-                kv.Value.Background = active ? UiHelpers.HexA(UiHelpers.AccentC, 48) : Brushes.Transparent;
-                kv.Value.Foreground = active ? Brushes.White : UiHelpers.Hex(UiHelpers.SubC);
+                kv.Value.Background = active ? UiHelpers.ActiveNavBrush() : Brushes.Transparent;
+                kv.Value.Foreground = active ? UiHelpers.ActiveNavTextBrush() : UiHelpers.Hex(UiHelpers.SubC);
             }
 
             string title = "Calendario";

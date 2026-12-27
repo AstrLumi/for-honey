@@ -57,7 +57,18 @@ namespace MiAmorApp
 
             // ===== Apariencia =====
             StackPanel ap = new StackPanel();
-            ap.Children.Add(Row("Fondo transparente", "Solo los mosaicos se vuelven translúcidos, las letras no. Apagado: morado sólido #341539.",
+            ap.Children.Add(Row("Tema de color", "Oscuro (negro grisáceo + moradito), Claro (blanco crema + morado pastel) o Morado clásico.",
+                UiHelpers.Chips(
+                    new string[] { "dark", "light", "purple" },
+                    new string[] { "Oscuro", "Claro", "Morado" },
+                    _settings.ThemeMode ?? "dark",
+                    delegate(string v)
+                    {
+                        _settings.ThemeMode = v;
+                        StorageService.SaveSettings(_settings);
+                        RebuildUI();
+                    })));
+            ap.Children.Add(Row("Fondo transparente", "Solo los mosaicos se vuelven translúcidos, las letras no. Funciona con cualquiera de los 3 temas.",
                 UiHelpers.Toggle(_settings.UseTransparentMode, delegate(bool v)
                 {
                     _settings.UseTransparentMode = v;
@@ -84,7 +95,7 @@ namespace MiAmorApp
             string gstate = GoogleService.IsSignedIn(_settings)
                 ? "Conectado como " + (string.IsNullOrEmpty(_settings.GoogleEmail) ? "tu cuenta de Google" : _settings.GoogleEmail)
                 : "Sin iniciar sesión con Google";
-            TextBlock gs = UiHelpers.Label(gstate, 13, GoogleService.IsSignedIn(_settings) ? "#86EFAC" : UiHelpers.SubC, FontWeights.SemiBold);
+            TextBlock gs = UiHelpers.Label(gstate, 13, GoogleService.IsSignedIn(_settings) ? UiHelpers.SuccessC : UiHelpers.SubC, FontWeights.SemiBold);
             gs.Margin = new Thickness(0, 0, 0, 8);
             gp.Children.Add(gs);
             gp.Children.Add(UiHelpers.Label(
@@ -186,7 +197,7 @@ namespace MiAmorApp
             gp.Children.Add(gmsg);
 
             // Opción 2: Enlace rápido .ics (sin Google Cloud)
-            Border sepCal = new Border { Height = 1, Background = UiHelpers.HexA("#FFFFFF", 24), Margin = new Thickness(0, 14, 0, 12) };
+            Border sepCal = new Border { Height = 1, Background = UiHelpers.DividerBrush(), Margin = new Thickness(0, 14, 0, 12) };
             gp.Children.Add(sepCal);
             gp.Children.Add(UiHelpers.Label(
                 "Opción 2 — Rápida sin Google Cloud (solo ver eventos):\n" +
@@ -201,7 +212,7 @@ namespace MiAmorApp
             icsBox.ToolTip = "https://calendar.google.com/calendar/ical/.../basic.ics";
             Grid.SetColumn(icsBox, 0);
             icsRow.Children.Add(icsBox);
-            TextBlock icsMsg = UiHelpers.Label("", 11.5, "#86EFAC", FontWeights.Normal);
+            TextBlock icsMsg = UiHelpers.Label("", 11.5, UiHelpers.SuccessC, FontWeights.Normal);
             icsMsg.Margin = new Thickness(0, 6, 0, 0);
             Button icsSave = UiHelpers.Btn("Conectar .ics", "subtle", async delegate
             {
@@ -247,7 +258,7 @@ namespace MiAmorApp
             np.Children.Add(ntok);
             TextBlock nstate = UiHelpers.Label(
                 string.IsNullOrEmpty(_settings.NotionDatabaseId) ? "Base de datos: ninguna seleccionada" : "Base de datos: " + _settings.NotionDatabaseName,
-                12.5, string.IsNullOrEmpty(_settings.NotionDatabaseId) ? UiHelpers.SubC : "#86EFAC", FontWeights.SemiBold);
+                12.5, string.IsNullOrEmpty(_settings.NotionDatabaseId) ? UiHelpers.SubC : UiHelpers.SuccessC, FontWeights.SemiBold);
             nstate.Margin = new Thickness(0, 0, 0, 8);
             np.Children.Add(nstate);
             StackPanel dbHost = new StackPanel();

@@ -170,7 +170,7 @@ namespace MiAmorApp
                 cell.Margin = new Thickness(2);
                 cell.CornerRadius = new CornerRadius(10);
                 cell.Cursor = Cursors.Hand;
-                cell.Background = selected ? (Brush)UiHelpers.Hex("#C026D3") : Brushes.Transparent;
+                cell.Background = selected ? (Brush)UiHelpers.Hex(UiHelpers.PrimaryHex) : Brushes.Transparent;
                 if (today && !selected)
                 {
                     cell.BorderBrush = UiHelpers.Hex(UiHelpers.AccentC);
@@ -183,7 +183,7 @@ namespace MiAmorApp
                     Text = d.Day.ToString(),
                     FontSize = UiHelpers.FS(13),
                     FontWeight = selected || today ? FontWeights.Bold : FontWeights.Normal,
-                    Foreground = selected ? Brushes.White : UiHelpers.Hex(inMonth ? UiHelpers.TextC : "#7E6288"),
+                    Foreground = selected ? Brushes.White : UiHelpers.Hex(inMonth ? UiHelpers.TextC : UiHelpers.MutedC),
                     HorizontalAlignment = HorizontalAlignment.Center
                 };
                 sp.Children.Add(num);
@@ -193,7 +193,7 @@ namespace MiAmorApp
                     Height = 4,
                     CornerRadius = new CornerRadius(2),
                     Margin = new Thickness(0, 2, 0, 0),
-                    Background = hasEv ? UiHelpers.Hex(selected ? "#FFFFFF" : "#F472B6") : Brushes.Transparent
+                    Background = hasEv ? UiHelpers.Hex(selected ? "#FFFFFF" : UiHelpers.AccentC) : Brushes.Transparent
                 };
                 sp.Children.Add(dot);
                 cell.Child = sp;
@@ -285,12 +285,12 @@ namespace MiAmorApp
         {
             if (_googleBox == null) return;
             _googleBox.Children.Clear();
-            Border sep = new Border { Height = 1, Background = UiHelpers.HexA("#FFFFFF", 28), Margin = new Thickness(0, 0, 0, 14) };
+            Border sep = new Border { Height = 1, Background = UiHelpers.DividerBrush(), Margin = new Thickness(0, 0, 0, 14) };
             _googleBox.Children.Add(sep);
 
             if (GoogleService.IsSignedIn(_settings))
             {
-                _googleBox.Children.Add(UiHelpers.Label("Google Calendar conectado", 12.5, "#86EFAC", FontWeights.SemiBold));
+                _googleBox.Children.Add(UiHelpers.Label("Google Calendar conectado", 12.5, UiHelpers.SuccessC, FontWeights.SemiBold));
                 string mail = string.IsNullOrEmpty(_settings.GoogleEmail) ? "Cuenta de Google" : _settings.GoogleEmail;
                 _googleBox.Children.Add(UiHelpers.Label(mail, 12, UiHelpers.SubC, FontWeights.Normal));
                 StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
@@ -419,7 +419,7 @@ namespace MiAmorApp
                 sp.Children.Add(UiHelpers.Chips(new string[] { "google", "local" }, new string[] { "Google Calendar", "Solo en la app" }, dest, delegate(string v) { dest = v; }));
             }
 
-            TextBlock msg = UiHelpers.Label("", 12, "#FCA5A5", FontWeights.Normal);
+            TextBlock msg = UiHelpers.Label("", 12, UiHelpers.DangerC, FontWeights.Normal);
             sp.Children.Add(msg);
 
             StackPanel btns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
@@ -487,7 +487,7 @@ namespace MiAmorApp
                 catch (Exception ex)
                 {
                     save.IsEnabled = true;
-                    msg.Foreground = UiHelpers.Hex("#FCA5A5");
+                    msg.Foreground = UiHelpers.Hex(UiHelpers.DangerC);
                     msg.Text = "No se pudo guardar: " + ex.Message;
                 }
             };

@@ -215,7 +215,7 @@ namespace MiAmorApp
                         Background = UiHelpers.Hex(h),
                         Margin = new Thickness(0, 0, 6, 0),
                         Cursor = Cursors.Hand,
-                        BorderBrush = current.ColorHex == h ? Brushes.White : Brushes.Transparent,
+                        BorderBrush = current.ColorHex == h ? UiHelpers.Hex(UiHelpers.TextC) : Brushes.Transparent,
                         BorderThickness = new Thickness(1.5)
                     };
                     dot.MouseLeftButtonUp += delegate
@@ -329,7 +329,7 @@ namespace MiAmorApp
                 card.Padding = new Thickness(12, 9, 10, 9);
                 card.Margin = new Thickness(0, 0, 0, 6);
                 card.Cursor = Cursors.Hand;
-                card.Background = sel ? UiHelpers.HexA(UiHelpers.AccentC, 45) : UiHelpers.HexA("#FFFFFF", 14);
+                card.Background = sel ? UiHelpers.ActiveNavBrush() : UiHelpers.SurfaceBrush();
                 card.BorderBrush = UiHelpers.Hex(string.IsNullOrEmpty(n.ColorHex) ? "#C026D3" : n.ColorHex);
                 card.BorderThickness = new Thickness(3, 0, 0, 0);
 

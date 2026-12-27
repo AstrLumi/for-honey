@@ -24,11 +24,12 @@ namespace MiAmorApp
             this.ResizeMode = ResizeMode.NoResize;
             this.FontFamily = new FontFamily("Segoe UI");
 
+            bool light = UiHelpers.IsLight();
             Border root = new Border();
             root.Margin = new Thickness(12);
             root.CornerRadius = new CornerRadius(16);
-            root.Background = UiHelpers.HexA("#341539", 242);
-            root.BorderBrush = UiHelpers.Hex("#E879F9");
+            root.Background = UiHelpers.HexA(UiHelpers.TileBgHex, 245);
+            root.BorderBrush = UiHelpers.Hex(UiHelpers.AccentC);
             root.BorderThickness = new Thickness(1.2);
             root.Padding = new Thickness(16, 12, 14, 12);
             root.MinWidth = 280;
@@ -39,7 +40,7 @@ namespace MiAmorApp
                 Color = Colors.Black,
                 BlurRadius = 16,
                 ShadowDepth = 3,
-                Opacity = 0.55
+                Opacity = light ? 0.22 : 0.55
             };
 
             DockPanel dp = new DockPanel();
@@ -49,8 +50,8 @@ namespace MiAmorApp
                 Width = 34,
                 Height = 34,
                 CornerRadius = new CornerRadius(17),
-                Background = UiHelpers.Hex("#4B1B52"),
-                BorderBrush = UiHelpers.Hex("#E879F9"),
+                Background = light ? UiHelpers.Hex("#EFE6FA") : UiHelpers.Hex(UiHelpers.WinBgHex),
+                BorderBrush = UiHelpers.Hex(UiHelpers.AccentC),
                 BorderThickness = new Thickness(1.4),
                 Margin = new Thickness(0, 0, 12, 0),
                 VerticalAlignment = VerticalAlignment.Center
@@ -58,7 +59,7 @@ namespace MiAmorApp
             TextBlock heart = new TextBlock
             {
                 Text = "\u2665",
-                Foreground = UiHelpers.Hex("#F472B6"),
+                Foreground = UiHelpers.Hex(UiHelpers.HeartHex),
                 FontSize = 16,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
@@ -70,7 +71,7 @@ namespace MiAmorApp
             TextBlock closeX = new TextBlock
             {
                 Text = "\u2715",
-                Foreground = UiHelpers.Hex("#B9A0C3"),
+                Foreground = UiHelpers.Hex(UiHelpers.SubC),
                 FontSize = 11,
                 VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(8, 0, 0, 0),
@@ -88,14 +89,14 @@ namespace MiAmorApp
             texts.Children.Add(new TextBlock
             {
                 Text = "For honey",
-                Foreground = UiHelpers.Hex("#F0ABFC"),
+                Foreground = UiHelpers.Hex(UiHelpers.AccentC),
                 FontSize = 11.5,
                 FontWeight = FontWeights.SemiBold
             });
             texts.Children.Add(new TextBlock
             {
                 Text = message,
-                Foreground = Brushes.White,
+                Foreground = UiHelpers.Hex(UiHelpers.TextC),
                 FontSize = 14,
                 FontWeight = FontWeights.SemiBold,
                 TextWrapping = TextWrapping.Wrap,

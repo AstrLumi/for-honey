@@ -169,7 +169,7 @@ namespace MiAmorApp
             Grid.SetColumn(get, 2);
             row.Children.Add(get);
 
-            TextBlock status = UiHelpers.Label("", 11.5, "#FCA5A5", FontWeights.Normal);
+            TextBlock status = UiHelpers.Label("", 11.5, UiHelpers.DangerC, FontWeights.Normal);
             status.Margin = new Thickness(0, 6, 0, 0);
 
             Button save = UiHelpers.Btn("Guardar", "primary", delegate
@@ -382,18 +382,23 @@ namespace MiAmorApp
             bubble.Padding = new Thickness(13, 9, 13, 9);
             bubble.Margin = isUser ? new Thickness(60, 3, 2, 6) : new Thickness(2, 3, 60, 6);
             bubble.HorizontalAlignment = isUser ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-            bubble.Background = isUser ? (Brush)UiHelpers.Hex("#A21CAF") : UiHelpers.HexA("#FFFFFF", 22);
+            bubble.Background = isUser ? (Brush)UiHelpers.Hex(UiHelpers.UserBubbleHex) : UiHelpers.AssistantBubbleBrush();
+            if (!isUser && UiHelpers.IsLight())
+            {
+                bubble.BorderBrush = UiHelpers.HexA("#C4B5FD", 90);
+                bubble.BorderThickness = new Thickness(1);
+            }
 
             StackPanel sp = new StackPanel();
             TextBlock body = new TextBlock();
             body.Text = content;
             body.TextWrapping = TextWrapping.Wrap;
             body.FontSize = UiHelpers.FS(13);
-            body.Foreground = UiHelpers.Hex(dim ? UiHelpers.SubC : UiHelpers.TextC);
+            body.Foreground = isUser ? Brushes.White : UiHelpers.Hex(dim ? UiHelpers.SubC : UiHelpers.TextC);
             sp.Children.Add(body);
             if (!string.IsNullOrWhiteSpace(notice))
             {
-                TextBlock n = UiHelpers.Label(notice, 11, "#86EFAC", FontWeights.Medium);
+                TextBlock n = UiHelpers.Label(notice, 11, UiHelpers.SuccessC, FontWeights.Medium);
                 n.Margin = new Thickness(0, 6, 0, 0);
                 sp.Children.Add(n);
             }
