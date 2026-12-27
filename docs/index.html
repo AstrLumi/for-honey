@@ -309,15 +309,17 @@
 
     function getPos(e) {
       const r = canvas.getBoundingClientRect();
-      const pt = e.touches ? e.touches[0] : e;
       return {
-        x: Math.max(0, Math.min(320, Math.round((pt.clientX - r.left) * (320 / r.width)))),
-        y: Math.max(0, Math.min(220, Math.round((pt.clientY - r.top) * (220 / r.height))))
+        x: Math.max(0, Math.min(320, Math.round((e.clientX - r.left) * (320 / r.width)))),
+        y: Math.max(0, Math.min(220, Math.round((e.clientY - r.top) * (220 / r.height))))
       };
     }
 
     function startDraw(e) {
       e.preventDefault();
+      if (canvas.setPointerCapture && e.pointerId !== undefined) {
+        try { canvas.setPointerCapture(e.pointerId); } catch {}
+      }
       drawing = true;
       const p = getPos(e);
       const col = eraser ? "ERASE" : penColor;
@@ -331,7 +333,7 @@
       e.preventDefault();
       const p = getPos(e);
       const arr = current.p;
-      if (arr.length >= 2 && Math.abs(p.x - arr[arr.length - 2]) + Math.abs(p.y - arr[arr.length - 1]) < 3) return;
+      if (arr.length >= 2 && Math.abs(p.x - arr[arr.length - 2]) + Math.abs(p.y - arr[arr.length - 1]) < 4) return;
       arr.push(p.x, p.y);
       redraw();
     }
@@ -339,10 +341,9 @@
 
     canvas.addEventListener("pointerdown", startDraw);
     canvas.addEventListener("pointermove", moveDraw);
+    canvas.addEventListener("pointerup", endDraw);
+    canvas.addEventListener("pointercancel", endDraw);
     window.addEventListener("pointerup", endDraw);
-    canvas.addEventListener("touchstart", startDraw, { passive: false });
-    canvas.addEventListener("touchmove", moveDraw, { passive: false });
-    window.addEventListener("touchend", endDraw);
 
     function drawStrokes(targetCtx, list, bgHex) {
       targetCtx.clearRect(0, 0, 320, 220);
@@ -378,7 +379,8 @@
       return "fh26_" + bytes.map(b => b.toString(16).padStart(2, "0")).join("");
     }
 
-    function compactStrokes(list) {
+    function compactStrokes(list, maxBytes) {
+      const limit = maxBytes || 3000;
       let out = (list || []).map(st => {
         const pts = [];
         let lx = -999, ly = -999;
@@ -388,13 +390,13 @@
             pts.push(x, y); lx = x; ly = y;
           }
         }
-        return { c: st.c, w: st.w, p: pts };
+        return { c: st.c, w: Math.round((st.w || 3) * 10) / 10, p: pts };
       }).filter(st => st.p.length >= 2);
 
       let step = 2;
-      while (JSON.stringify(out).length > 3300 && step <= 6) {
+      while (new TextEncoder().encode(JSON.stringify(out)).length > limit && step <= 10) {
         out = out.map(st => {
-          if (st.p.length <= 8) return st;
+          if (st.p.length <= 6) return st;
           const r = [];
           for (let i = 0; i + 1 < st.p.length; i += 2 * step) r.push(st.p[i], st.p[i + 1]);
           if (r[r.length - 2] !== st.p[st.p.length - 2] || r[r.length - 1] !== st.p[st.p.length - 1]) {
@@ -405,6 +407,43 @@
         step++;
       }
       return out;
+    }
+
+    async function postToNtfy(topic, bodyStr) {
+      const url = "https://ntfy.sh/" + topic;
+      // 1) Intento normal con Content-Type simple (sin preflight CORS)
+      try {
+        const resp = await fetch(url, {
+          method: "POST",
+          mode: "cors",
+          credentials: "omit",
+          cache: "no-store",
+          headers: { "Content-Type": "text/plain;charset=UTF-8" },
+          body: bodyStr
+        });
+        if (resp.ok) return { ok: true, verify: false };
+        throw new Error("HTTP " + resp.status);
+      } catch (firstErr) {
+        // 2) Fallback para Safari iOS cuando bloquea leer la respuesta CORS ("Load failed")
+        try {
+          await fetch(url, {
+            method: "POST",
+            mode: "no-cors",
+            credentials: "omit",
+            cache: "no-store",
+            headers: { "Content-Type": "text/plain;charset=UTF-8" },
+            body: bodyStr
+          });
+          return { ok: true, verify: true };
+        } catch (secondErr) {
+          // 3) Último respaldo: sendBeacon nativo de Safari
+          if (navigator.sendBeacon) {
+            const sent = navigator.sendBeacon(url, new Blob([bodyStr], { type: "text/plain;charset=UTF-8" }));
+            if (sent) return { ok: true, verify: true };
+          }
+          throw firstErr;
+        }
+      }
     }
 
     function setStatus(msg, cls) {
@@ -431,24 +470,24 @@
       try {
         localStorage.setItem("fh_code", code);
         const topic = await computeTopic(code);
+        const baseBytes = new TextEncoder().encode(text).length + 180;
+        const maxStrokeBytes = Math.max(800, 3400 - baseBytes);
         const payload = {
           id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4),
           from: (nameInput.value || "Amor").trim(),
           text,
           bg: cardBg,
           ts: nowStamp(),
-          s: includeDrawing ? compactStrokes(strokes) : []
+          s: includeDrawing ? compactStrokes(strokes, maxStrokeBytes) : []
         };
-        const resp = await fetch("https://ntfy.sh/" + topic, {
-          method: "POST",
-          body: JSON.stringify(payload)
-        });
-        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        const bodyStr = JSON.stringify(payload);
+        await postToNtfy(topic, bodyStr);
+
         setStatus("¡Enviada! Le llegará al PC en unos segundos ♥", "ok");
         strokes = [];
         redraw();
         msgInput.value = "";
-        setTimeout(loadFeed, 1200);
+        setTimeout(loadFeed, 1000);
       } catch (e) {
         setStatus("No se pudo enviar: " + e.message, "err");
       } finally {
@@ -522,6 +561,7 @@
     }
 
     if (initialCode.length >= 4) loadFeed();
+    setInterval(() => { if (normCode(codeInput.value).length >= 4) loadFeed(); }, 15000);
   </script>
 </body>
 </html>
