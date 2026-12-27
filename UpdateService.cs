@@ -17,12 +17,13 @@ namespace MiAmorApp
         public string LatestVersion { get; set; }
         public string DownloadUrl { get; set; }
         public string ReleaseNotes { get; set; }
-        public bool IsSimulated { get; set; }
+        public string ErrorMessage { get; set; }
     }
 
     public static class UpdateService
     {
-        public const string CurrentVersion = "1.1.0";
+        public const string CurrentVersion = "1.2.0";
+        public const string DefaultRepo = "AstrLumi/for-honey";
 
         private static readonly HttpClient Http = CreateClient();
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 10 * 1024 * 1024 };
@@ -30,69 +31,101 @@ namespace MiAmorApp
         private static HttpClient CreateClient()
         {
             try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls12; } catch { }
-            HttpClient c = new HttpClient();
-            c.Timeout = TimeSpan.FromSeconds(25);
+            HttpClientHandler handler = new HttpClientHandler { AllowAutoRedirect = true };
+            HttpClient c = new HttpClient(handler);
+            c.Timeout = TimeSpan.FromSeconds(30);
             c.DefaultRequestHeaders.Add("User-Agent", "ForHoney/" + CurrentVersion);
+            c.DefaultRequestHeaders.Add("Cache-Control", "no-cache");
             return c;
         }
 
         public static string NormalizeRepo(string raw)
         {
-            if (string.IsNullOrWhiteSpace(raw)) return "";
+            if (string.IsNullOrWhiteSpace(raw)) return DefaultRepo;
             string s = raw.Trim().TrimEnd('/');
             if (s.EndsWith(".git", StringComparison.OrdinalIgnoreCase)) s = s.Substring(0, s.Length - 4);
             int idx = s.IndexOf("github.com/", StringComparison.OrdinalIgnoreCase);
             if (idx >= 0) s = s.Substring(idx + 11);
             string[] parts = s.Split(new char[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length >= 2) return parts[0] + "/" + parts[1];
-            return "";
+            return DefaultRepo;
         }
 
         public static async Task<UpdateInfo> CheckForUpdateAsync(string repoInput)
         {
             UpdateInfo info = new UpdateInfo { Available = false, LatestVersion = CurrentVersion };
             string repo = NormalizeRepo(repoInput);
-            if (string.IsNullOrWhiteSpace(repo)) return info;
+            string cacheBust = "?t=" + DateTime.UtcNow.Ticks;
 
+            // 1) Primera fuente (sin límite de API y sin necesidad de crear Release manual): version.json en main
             try
             {
-                string url = "https://api.github.com/repos/" + repo + "/releases/latest";
-                HttpResponseMessage resp = await Http.GetAsync(url);
-                if (!resp.IsSuccessStatusCode) return info;
-
-                string text = await resp.Content.ReadAsStringAsync();
-                Dictionary<string, object> root = J.D(Json.DeserializeObject(text));
-                if (root == null) return info;
-
-                string tag = J.S(root, "tag_name").Trim();
-                string cleanTag = tag.StartsWith("v", StringComparison.OrdinalIgnoreCase) ? tag.Substring(1) : tag;
-                info.LatestVersion = string.IsNullOrWhiteSpace(cleanTag) ? CurrentVersion : cleanTag;
-                info.ReleaseNotes = J.S(root, "name");
-
-                string exeUrl = "";
-                foreach (object o in J.A(root.ContainsKey("assets") ? root["assets"] : null))
+                string rawUrl = "https://raw.githubusercontent.com/" + repo + "/main/version.json" + cacheBust;
+                HttpResponseMessage resp = await Http.GetAsync(rawUrl);
+                if (resp.IsSuccessStatusCode)
                 {
-                    Dictionary<string, object> a = J.D(o);
-                    string name = J.S(a, "name");
-                    string dl = J.S(a, "browser_download_url");
-                    if (name.Equals("ForHoney.exe", StringComparison.OrdinalIgnoreCase))
+                    string text = await resp.Content.ReadAsStringAsync();
+                    Dictionary<string, object> root = J.D(Json.DeserializeObject(text));
+                    if (root != null)
                     {
-                        exeUrl = dl;
-                        break;
+                        string ver = J.S(root, "version").Trim().TrimStart('v', 'V');
+                        string dl = J.S(root, "download_url").Trim();
+                        string notes = J.S(root, "notes");
+                        if (!string.IsNullOrWhiteSpace(ver))
+                        {
+                            info.LatestVersion = ver;
+                            info.ReleaseNotes = notes;
+                            info.DownloadUrl = string.IsNullOrWhiteSpace(dl)
+                                ? "https://github.com/" + repo + "/raw/main/ForHoney.exe"
+                                : dl;
+                            info.Available = IsNewerVersion(ver, CurrentVersion);
+                            return info;
+                        }
                     }
-                    if (string.IsNullOrEmpty(exeUrl) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                    {
-                        exeUrl = dl;
-                    }
-                }
-                info.DownloadUrl = exeUrl;
-
-                if (IsNewerVersion(info.LatestVersion, CurrentVersion) && !string.IsNullOrWhiteSpace(exeUrl))
-                {
-                    info.Available = true;
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                info.ErrorMessage = ex.Message;
+            }
+
+            // 2) Respaldo: GitHub Releases (/releases/latest)
+            try
+            {
+                string apiUrl = "https://api.github.com/repos/" + repo + "/releases/latest";
+                HttpResponseMessage resp = await Http.GetAsync(apiUrl);
+                if (resp.IsSuccessStatusCode)
+                {
+                    string text = await resp.Content.ReadAsStringAsync();
+                    Dictionary<string, object> root = J.D(Json.DeserializeObject(text));
+                    if (root != null)
+                    {
+                        string tag = J.S(root, "tag_name").Trim().TrimStart('v', 'V');
+                        info.LatestVersion = string.IsNullOrWhiteSpace(tag) ? CurrentVersion : tag;
+                        info.ReleaseNotes = J.S(root, "name");
+
+                        string exeUrl = "";
+                        foreach (object o in J.A(root.ContainsKey("assets") ? root["assets"] : null))
+                        {
+                            Dictionary<string, object> a = J.D(o);
+                            string name = J.S(a, "name");
+                            string dl = J.S(a, "browser_download_url");
+                            if (name.Equals("ForHoney.exe", StringComparison.OrdinalIgnoreCase)) { exeUrl = dl; break; }
+                            if (string.IsNullOrEmpty(exeUrl) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) exeUrl = dl;
+                        }
+                        info.DownloadUrl = exeUrl;
+                        if (IsNewerVersion(info.LatestVersion, CurrentVersion) && !string.IsNullOrWhiteSpace(exeUrl))
+                        {
+                            info.Available = true;
+                            info.ErrorMessage = null;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                if (string.IsNullOrEmpty(info.ErrorMessage)) info.ErrorMessage = ex.Message;
+            }
 
             return info;
         }
@@ -126,26 +159,24 @@ namespace MiAmorApp
         public static async Task<string> DownloadAndPrepareRestartAsync(UpdateInfo info)
         {
             string currentExe = Assembly.GetExecutingAssembly().Location;
-
-            // Modo prueba / reinicio limpio si fue simulado o sin URL directa
-            if (info == null || info.IsSimulated || string.IsNullOrWhiteSpace(info.DownloadUrl))
+            if (info == null || string.IsNullOrWhiteSpace(info.DownloadUrl))
             {
-                await Task.Delay(2200);
-                LaunchRestartHelper(currentExe, null);
-                return null;
+                return "No se encontró el archivo de actualización para descargar.";
             }
 
             try
             {
+                string dlUrl = info.DownloadUrl + (info.DownloadUrl.Contains("?") ? "&" : "?") + "t=" + DateTime.UtcNow.Ticks;
                 string tempExe = Path.Combine(Path.GetTempPath(), "ForHoney_update_" + Guid.NewGuid().ToString("N") + ".exe");
-                byte[] bytes = await Http.GetByteArrayAsync(info.DownloadUrl);
-                if (bytes == null || bytes.Length < 10000)
+                byte[] bytes = await Http.GetByteArrayAsync(dlUrl);
+                // Verify valid Windows PE executable ("MZ" header)
+                if (bytes == null || bytes.Length < 20000 || bytes[0] != 0x4D || bytes[1] != 0x5A)
                 {
-                    return "El archivo descargado no parece válido.";
+                    return "El archivo descargado no es un ejecutable válido. Intenta de nuevo en un momento.";
                 }
                 File.WriteAllBytes(tempExe, bytes);
-                await Task.Delay(800);
-                LaunchRestartHelper(currentExe, tempExe);
+                await Task.Delay(600);
+                LaunchRestartHelper(currentExe, tempExe, Process.GetCurrentProcess().Id);
                 return null;
             }
             catch (Exception ex)
@@ -154,17 +185,20 @@ namespace MiAmorApp
             }
         }
 
-        private static void LaunchRestartHelper(string targetExe, string downloadedExe)
+        private static void LaunchRestartHelper(string targetExe, string downloadedExe, int currentPid)
         {
             string batPath = Path.Combine(Path.GetTempPath(), "ForHoney_updater_" + Guid.NewGuid().ToString("N") + ".cmd");
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("@echo off");
-            sb.AppendLine("timeout /t 2 /nobreak >nul");
-            if (!string.IsNullOrWhiteSpace(downloadedExe))
-            {
-                sb.AppendLine("copy /y \"" + downloadedExe + "\" \"" + targetExe + "\" >nul");
-                sb.AppendLine("del /f /q \"" + downloadedExe + "\" >nul 2>&1");
-            }
+            sb.AppendLine("set /a tries=0");
+            sb.AppendLine(":waitloop");
+            sb.AppendLine("timeout /t 1 /nobreak >nul");
+            sb.AppendLine("copy /y \"" + downloadedExe + "\" \"" + targetExe + "\" >nul 2>&1");
+            sb.AppendLine("if errorlevel 1 (");
+            sb.AppendLine("  set /a tries+=1");
+            sb.AppendLine("  if %tries% LSS 15 goto waitloop");
+            sb.AppendLine(")");
+            sb.AppendLine("del /f /q \"" + downloadedExe + "\" >nul 2>&1");
             sb.AppendLine("start \"\" \"" + targetExe + "\"");
             sb.AppendLine("del /f /q \"%~f0\" >nul 2>&1");
             File.WriteAllText(batPath, sb.ToString(), Encoding.ASCII);

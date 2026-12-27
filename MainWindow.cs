@@ -122,8 +122,8 @@ namespace MiAmorApp
 
         private async System.Threading.Tasks.Task CheckUpdatesInBackgroundAsync()
         {
-            if (string.IsNullOrWhiteSpace(_settings.UpdateRepo)) return;
-            UpdateInfo info = await UpdateService.CheckForUpdateAsync(_settings.UpdateRepo);
+            string repo = string.IsNullOrWhiteSpace(_settings.UpdateRepo) ? UpdateService.DefaultRepo : _settings.UpdateRepo;
+            UpdateInfo info = await UpdateService.CheckForUpdateAsync(repo);
             if (info != null && info.Available)
             {
                 _pendingUpdate = info;
@@ -140,15 +140,29 @@ namespace MiAmorApp
             _updateArrowBtn.BorderThickness = new Thickness(1);
             _updateArrowBtn.Foreground = hasNew ? Brushes.White : UiHelpers.Hex(UiHelpers.IsLight() ? "#15803D" : "#4ADE80");
             _updateArrowBtn.ToolTip = hasNew
-                ? "Actualización v" + _pendingUpdate.LatestVersion + " disponible — clic para actualizar"
-                : "Actualizar For honey (v" + UpdateService.CurrentVersion + ")";
+                ? "¡Actualización v" + _pendingUpdate.LatestVersion + " disponible! — clic para actualizar"
+                : "Buscar actualización (instalada: v" + UpdateService.CurrentVersion + ")";
         }
 
         private async void OnUpdateArrowClicked()
         {
-            string sub = (_pendingUpdate != null && _pendingUpdate.Available)
+            string repo = string.IsNullOrWhiteSpace(_settings.UpdateRepo) ? UpdateService.DefaultRepo : _settings.UpdateRepo;
+
+            // Si aún no sabíamos si había nueva versión, consultamos rápidamente antes de preguntar
+            if (_pendingUpdate == null || !_pendingUpdate.Available)
+            {
+                UpdateInfo fresh = await UpdateService.CheckForUpdateAsync(repo);
+                if (fresh != null && fresh.Available)
+                {
+                    _pendingUpdate = fresh;
+                    UpdateArrowStyle();
+                }
+            }
+
+            bool hasNew = _pendingUpdate != null && _pendingUpdate.Available;
+            string sub = hasNew
                 ? "Nueva versión v" + _pendingUpdate.LatestVersion + " disponible"
-                : "Se buscará la última versión y se reiniciará la app";
+                : "Ya tienes v" + UpdateService.CurrentVersion + " · ¿Reinstalar última versión y reiniciar?";
 
             UpdateConfirmDialog dlg = new UpdateConfirmDialog(this, sub);
             dlg.ShowDialog();
@@ -160,20 +174,28 @@ namespace MiAmorApp
             try
             {
                 UpdateInfo target = _pendingUpdate;
-                if ((target == null || !target.Available) && !string.IsNullOrWhiteSpace(_settings.UpdateRepo))
+                if (target == null || string.IsNullOrWhiteSpace(target.DownloadUrl))
                 {
-                    target = await UpdateService.CheckForUpdateAsync(_settings.UpdateRepo);
+                    target = await UpdateService.CheckForUpdateAsync(repo);
+                }
+                if (target == null || string.IsNullOrWhiteSpace(target.DownloadUrl))
+                {
+                    target = new UpdateInfo
+                    {
+                        Available = true,
+                        LatestVersion = UpdateService.CurrentVersion,
+                        DownloadUrl = "https://github.com/" + UpdateService.NormalizeRepo(repo) + "/raw/main/ForHoney.exe"
+                    };
                 }
 
                 string err = await UpdateService.DownloadAndPrepareRestartAsync(target);
                 if (!string.IsNullOrEmpty(err))
                 {
                     loader.Close();
-                    MessageBox.Show(this, err, "For honey", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show(this, err, "For honey — Actualización", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
-                // Cerrar cleanly para que el actualizador reemplace/reinicie la app
                 _forceExit = true;
                 if (_trayIcon != null)
                 {
@@ -183,9 +205,10 @@ namespace MiAmorApp
                 loader.Close();
                 Application.Current.Shutdown();
             }
-            catch
+            catch (Exception ex)
             {
                 try { loader.Close(); } catch { }
+                MessageBox.Show(this, "Ocurrió un error al actualizar: " + ex.Message, "For honey — Actualización", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 

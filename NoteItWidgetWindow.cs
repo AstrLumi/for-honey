@@ -237,4 +237,201 @@ namespace MiAmorApp
             return lum > 150;
         }
     }
+
+    public class NoteItToastWindow : Window
+    {
+        private System.Windows.Threading.DispatcherTimer _autoClose;
+
+        public NoteItToastWindow(NoteItItem item, Action onOpenNoteIt, Action onPinWidget)
+        {
+            this.WindowStyle = WindowStyle.None;
+            this.AllowsTransparency = true;
+            this.Background = Brushes.Transparent;
+            this.Topmost = true;
+            this.ShowInTaskbar = false;
+            this.ShowActivated = false;
+            this.SizeToContent = SizeToContent.WidthAndHeight;
+            this.ResizeMode = ResizeMode.NoResize;
+            this.FontFamily = new FontFamily("Segoe UI");
+
+            bool lightApp = UiHelpers.IsLight();
+            Border root = new Border();
+            root.Margin = new Thickness(12);
+            root.CornerRadius = new CornerRadius(18);
+            root.Background = UiHelpers.HexA(UiHelpers.TileBgHex, 248);
+            root.BorderBrush = UiHelpers.Hex("#F472B6");
+            root.BorderThickness = new Thickness(1.4);
+            root.Padding = new Thickness(14, 12, 14, 12);
+            root.Width = 315;
+            root.Cursor = Cursors.Hand;
+            root.Effect = new DropShadowEffect
+            {
+                Color = Colors.Black,
+                BlurRadius = 20,
+                ShadowDepth = 4,
+                Opacity = lightApp ? 0.24 : 0.55
+            };
+
+            StackPanel sp = new StackPanel();
+
+            // Encabezado: "Tienes una nueva nota!! <3"
+            DockPanel head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            TextBlock closeX = new TextBlock
+            {
+                Text = "\u2715",
+                Foreground = UiHelpers.Hex(UiHelpers.SubC),
+                FontSize = 11.5,
+                VerticalAlignment = VerticalAlignment.Top,
+                Cursor = Cursors.Hand
+            };
+            closeX.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
+            {
+                e.Handled = true;
+                SafeClose();
+            };
+            DockPanel.SetDock(closeX, Dock.Right);
+            head.Children.Add(closeX);
+
+            StackPanel titleWrap = new StackPanel();
+            StackPanel titleLine = new StackPanel { Orientation = Orientation.Horizontal };
+            titleLine.Children.Add(new TextBlock
+            {
+                Text = "\u2665 ",
+                Foreground = UiHelpers.Hex("#F472B6"),
+                FontSize = 14,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            titleLine.Children.Add(new TextBlock
+            {
+                Text = "Tienes una nueva nota!! <3",
+                Foreground = UiHelpers.Hex(UiHelpers.TextC),
+                FontSize = 13.5,
+                FontWeight = FontWeights.Bold,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            titleWrap.Children.Add(titleLine);
+
+            string who = string.IsNullOrWhiteSpace(item.from) ? "For honey" : "De: " + item.from;
+            if (!string.IsNullOrWhiteSpace(item.ts)) who += "  ·  " + item.ts;
+            titleWrap.Children.Add(new TextBlock
+            {
+                Text = who,
+                Foreground = UiHelpers.Hex(UiHelpers.SubC),
+                FontSize = 11,
+                Margin = new Thickness(0, 1, 0, 0)
+            });
+            head.Children.Add(titleWrap);
+            sp.Children.Add(head);
+
+            // Mini vista previa (imagen pequeña del NoteIt enviado)
+            string bgHex = string.IsNullOrWhiteSpace(item.bg) ? "#22222A" : item.bg;
+            bool lightCard = NoteItWidgetWindow.IsLightColor(bgHex);
+            Border previewCard = new Border
+            {
+                Background = UiHelpers.Hex(bgHex),
+                BorderBrush = UiHelpers.HexA(UiHelpers.AccentC, 120),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(10),
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+
+            StackPanel pvStack = new StackPanel();
+            if (item.s != null && item.s.Count > 0)
+            {
+                double w = 220.0;
+                double h = 151.0;
+                Border cw = new Border
+                {
+                    Width = w,
+                    Height = h,
+                    CornerRadius = new CornerRadius(9),
+                    Background = UiHelpers.HexA(lightCard ? "#000000" : "#FFFFFF", 12),
+                    ClipToBounds = true,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Margin = new Thickness(0, 0, 0, string.IsNullOrWhiteSpace(item.text) ? 0 : 6)
+                };
+                Canvas miniCanvas = new Canvas { Width = w, Height = h };
+                NoteItWidgetWindow.RenderStrokesOnCanvas(miniCanvas, item.s, w / NoteItService.CanvasWidth, h / NoteItService.CanvasHeight);
+                cw.Child = miniCanvas;
+                pvStack.Children.Add(cw);
+            }
+
+            if (!string.IsNullOrWhiteSpace(item.text))
+            {
+                string shortText = item.text.Length > 120 ? item.text.Substring(0, 120) + "…" : item.text;
+                pvStack.Children.Add(new TextBlock
+                {
+                    Text = shortText,
+                    Foreground = UiHelpers.Hex(lightCard ? "#2E2136" : "#FFFFFF"),
+                    FontSize = 12.5,
+                    FontWeight = FontWeights.Medium,
+                    TextWrapping = TextWrapping.Wrap
+                });
+            }
+            previewCard.Child = pvStack;
+            sp.Children.Add(previewCard);
+
+            // Acciones rápidas
+            DockPanel foot = new DockPanel();
+            TextBlock pinLink = new TextBlock
+            {
+                Text = "Fijar widget",
+                Foreground = UiHelpers.Hex(UiHelpers.SubC),
+                FontSize = 11.5,
+                FontWeight = FontWeights.SemiBold,
+                Cursor = Cursors.Hand
+            };
+            pinLink.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
+            {
+                e.Handled = true;
+                SafeClose();
+                if (onPinWidget != null) onPinWidget();
+            };
+            DockPanel.SetDock(pinLink, Dock.Right);
+            foot.Children.Add(pinLink);
+
+            TextBlock openLink = new TextBlock
+            {
+                Text = "Abrir y responder →",
+                Foreground = UiHelpers.Hex(UiHelpers.AccentC),
+                FontSize = 11.5,
+                FontWeight = FontWeights.SemiBold,
+                Cursor = Cursors.Hand
+            };
+            foot.Children.Add(openLink);
+            sp.Children.Add(foot);
+
+            root.Child = sp;
+            root.MouseLeftButtonUp += delegate
+            {
+                SafeClose();
+                if (onOpenNoteIt != null) onOpenNoteIt();
+            };
+            this.Content = root;
+
+            this.Loaded += delegate
+            {
+                Rect area = SystemParameters.WorkArea;
+                this.Left = area.Right - this.ActualWidth - 10;
+                this.Top = area.Bottom - this.ActualHeight - 10;
+                try { System.Media.SystemSounds.Asterisk.Play(); } catch { }
+            };
+
+            _autoClose = new System.Windows.Threading.DispatcherTimer();
+            _autoClose.Interval = TimeSpan.FromSeconds(14);
+            _autoClose.Tick += delegate { SafeClose(); };
+            _autoClose.Start();
+        }
+
+        private void SafeClose()
+        {
+            try
+            {
+                if (_autoClose != null) _autoClose.Stop();
+                this.Close();
+            }
+            catch { }
+        }
+    }
 }

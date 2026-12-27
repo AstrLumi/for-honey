@@ -405,12 +405,38 @@ namespace MiAmorApp
                 if (_noteItHistory.Count > 40) _noteItHistory.RemoveRange(40, _noteItHistory.Count - 40);
                 NoteItService.SaveHistory(_noteItHistory);
                 if (_page == "noteit") RenderNoteItFeed();
-                ShowNoteItPopup(newestNew);
+                // Si el widget flotante ya está visible en pantalla, actualízalo también
+                if (_noteItWidget != null && _noteItWidget.IsVisible)
+                {
+                    _noteItWidget.UpdateContent(newestNew);
+                }
+                // Mostrar la notificación emergente "Tienes una nueva nota!! <3" con la mini imagen del NoteIt
+                ShowNoteItToast(newestNew);
             }
             else if (manual && _noteItStatus != null)
             {
                 _noteItStatus.Text = "Al día (" + _noteItHistory.Count + " notita(s) en el muro).";
             }
+        }
+
+        private void ShowNoteItToast(NoteItItem item)
+        {
+            if (item == null) return;
+            this.Dispatcher.Invoke(new Action(delegate
+            {
+                NoteItToastWindow toast = new NoteItToastWindow(
+                    item,
+                    delegate
+                    {
+                        ShowAndActivate();
+                        ShowPage("noteit");
+                    },
+                    delegate
+                    {
+                        ShowNoteItPopup(item);
+                    });
+                toast.Show();
+            }));
         }
 
         private void ShowNoteItPopup(NoteItItem item)
