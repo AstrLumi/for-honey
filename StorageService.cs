@@ -139,7 +139,7 @@ namespace MiAmorApp
                 settings.NoteItSenderName = "Amor";
             }
             if (string.IsNullOrWhiteSpace(settings.PetType) ||
-                (settings.PetType != "seal" && settings.PetType != "cow" && settings.PetType != "cat" && settings.PetType != "horse"))
+                (settings.PetType != "seal" && settings.PetType != "cow" && settings.PetType != "cat"))
             {
                 settings.PetType = "cat";
             }

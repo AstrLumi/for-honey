@@ -95,11 +95,12 @@ namespace MiAmorApp
 
             topBody.Children.Add(UiHelpers.Label("Elige tu mascota (diseño 4-bit original):", 12.5, UiHelpers.SubC, FontWeights.Medium));
 
-            UniformGrid cards = new UniformGrid { Columns = 4, Margin = new Thickness(0, 10, 0, 12) };
-            AddPetOptionCard(cards, "seal", "Foca", "Come pescado");
-            AddPetOptionCard(cards, "cow", "Vaca", "Come césped");
-            AddPetOptionCard(cards, "cat", "Gato", "Come pescado");
-            AddPetOptionCard(cards, "horse", "Caballo", "Come césped");
+            UniformGrid cards = new UniformGrid { Columns = 5, Margin = new Thickness(0, 10, 0, 12) };
+            AddPetOptionCard(cards, "seal", "Foquita", "Come pescado");
+            AddPetOptionCard(cards, "cow", "Vaquita", "Come césped");
+            AddPetOptionCard(cards, "cat", "Gatito", "Come pescado");
+            AddComingSoonCard(cards);
+            AddComingSoonCard(cards);
             topBody.Children.Add(cards);
 
             // Tamaño + Modo
@@ -212,7 +213,7 @@ namespace MiAmorApp
                 Width = 76,
                 Height = 76,
                 Stretch = Stretch.Uniform,
-                Source = PetWindow.LoadPetSpriteStatic(petKey, "sit"),
+                Source = PetWindow.LoadPetSpriteStatic(petKey, "sit1"),
                 HorizontalAlignment = HorizontalAlignment.Center
             };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.NearestNeighbor);
@@ -235,6 +236,51 @@ namespace MiAmorApp
                 SyncPetWindow();
                 ShowPage("pet");
             };
+            grid.Children.Add(card);
+        }
+
+        private void AddComingSoonCard(UniformGrid grid)
+        {
+            Border card = new Border
+            {
+                Margin = new Thickness(0, 0, 8, 0),
+                Padding = new Thickness(10, 12, 10, 12),
+                CornerRadius = new CornerRadius(14),
+                Background = UiHelpers.SurfaceBrush(),
+                BorderBrush = UiHelpers.BorderBrushSubtle(),
+                BorderThickness = new Thickness(1),
+                Opacity = 0.62
+            };
+
+            StackPanel sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Border badge = new Border
+            {
+                Width = 56,
+                Height = 56,
+                CornerRadius = new CornerRadius(28),
+                Background = UiHelpers.HexA(UiHelpers.AccentC, 30),
+                BorderBrush = UiHelpers.HexA(UiHelpers.AccentC, 80),
+                BorderThickness = new Thickness(1),
+                Margin = new Thickness(0, 10, 0, 10),
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            TextBlock q = UiHelpers.Label("?", 24, UiHelpers.AccentC, FontWeights.Bold);
+            q.HorizontalAlignment = HorizontalAlignment.Center;
+            q.VerticalAlignment = VerticalAlignment.Center;
+            badge.Child = q;
+            sp.Children.Add(badge);
+
+            TextBlock t = UiHelpers.Label("Próximamente", 12.5, UiHelpers.SubC, FontWeights.SemiBold);
+            t.HorizontalAlignment = HorizontalAlignment.Center;
+            t.TextAlignment = TextAlignment.Center;
+            sp.Children.Add(t);
+
+            TextBlock sub = UiHelpers.Label("Nueva mascota", 10.5, UiHelpers.MutedC, FontWeights.Normal);
+            sub.HorizontalAlignment = HorizontalAlignment.Center;
+            sub.Margin = new Thickness(0, 2, 0, 0);
+            sp.Children.Add(sub);
+
+            card.Child = sp;
             grid.Children.Add(card);
         }
 
