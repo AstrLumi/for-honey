@@ -36,7 +36,7 @@ namespace MiAmorApp
             ThemeMode = "dark";
             UseTransparentMode = false; FontScale = 1.0; SidebarHidden = false; GoogleClientId = ""; GoogleClientSecret = ""; GoogleRedirectUri = EnvLoader.DefaultRedirectUri; GoogleScopes = EnvLoader.DefaultScopes; GoogleRefreshToken = ""; GoogleEmail = ""; NotionToken = ""; NotionDatabaseId = ""; NotionDatabaseName = "";
             NotificationsEnabled = true;
-            UpdateRepo = "";
+            UpdateRepo = "AstrLumi/for-honey";
             TransparencyOpacity = 0.55;
             UseWindowsBlur = true;
             AlwaysOnTop = false;

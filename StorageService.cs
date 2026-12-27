@@ -124,6 +124,10 @@ namespace MiAmorApp
             {
                 settings.ThemeMode = "dark";
             }
+            if (string.IsNullOrWhiteSpace(settings.UpdateRepo))
+            {
+                settings.UpdateRepo = "AstrLumi/for-honey";
+            }
             EnvLoader.ApplyToSettings(settings);
             return settings;
         }
