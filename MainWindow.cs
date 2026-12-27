@@ -258,6 +258,7 @@ namespace MiAmorApp
         {
             ApplyThemeStatics();
             BuildShell();
+            if (_petWindow != null && _petWindow.IsLoaded) _petWindow.ApplySettings(_settings);
         }
 
         private async void OnWindowLoaded(object sender, RoutedEventArgs e)
@@ -272,6 +273,8 @@ namespace MiAmorApp
             await RefreshLolDataAsync(false);
             await CheckUpdatesInBackgroundAsync();
             await PollNoteItAsync(false);
+            SyncPetWindow();
+            CheckTodayCalendarForPet();
         }
 
         // ================= Bandeja del sistema =================
@@ -322,6 +325,10 @@ namespace MiAmorApp
             {
                 _trayIcon.Visible = false;
                 _trayIcon.Dispose();
+            }
+            if (_forceExit && _petWindow != null)
+            {
+                try { _petWindow.Close(); } catch { }
             }
         }
 
@@ -415,6 +422,7 @@ namespace MiAmorApp
 
             AddNav(top, "calendar", "\uE787", "Calendario");
             AddNav(top, "noteit", "\uEB51", "NoteIt");
+            AddNav(top, "pet", "\uED53", "Mascota");
             AddNav(top, "chat", "\uE8BD", "Asistente IA");
             AddNav(top, "lol", "\uE7FC", "League of Legends");
             AddNav(top, "notes", "\uE70F", "Notas");
@@ -534,6 +542,7 @@ namespace MiAmorApp
             FrameworkElement page;
             if (key == "chat") { title = "Asistente IA"; page = BuildChatPage(); }
             else if (key == "noteit") { title = "NoteIt"; page = BuildNoteItPage(); }
+            else if (key == "pet") { title = "Mascota"; page = BuildPetPage(); }
             else if (key == "lol") { title = "League of Legends"; page = BuildLolPage(); }
             else if (key == "notes") { title = "Notas"; page = BuildNotesPage(); }
             else if (key == "settings") { title = "Ajustes"; page = BuildSettingsPage(); }

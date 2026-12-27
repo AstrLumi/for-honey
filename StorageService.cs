@@ -138,6 +138,17 @@ namespace MiAmorApp
             {
                 settings.NoteItSenderName = "Amor";
             }
+            if (string.IsNullOrWhiteSpace(settings.PetType) ||
+                (settings.PetType != "seal" && settings.PetType != "cow" && settings.PetType != "cat" && settings.PetType != "horse"))
+            {
+                settings.PetType = "cat";
+            }
+            if (settings.PetSize < 64 || settings.PetSize > 200) settings.PetSize = 112;
+            if (string.IsNullOrWhiteSpace(settings.PetMode)) settings.PetMode = "walk";
+            if (string.IsNullOrWhiteSpace(settings.PetBubbleNoteIt)) settings.PetBubbleNoteIt = "¡Tienes una nueva nota!! <3";
+            if (string.IsNullOrWhiteSpace(settings.PetBubbleCalendar)) settings.PetBubbleCalendar = "hoy tienes un evento -3-";
+            if (string.IsNullOrWhiteSpace(settings.PetBubbleAiReply)) settings.PetBubbleAiReply = "¡La IA te respondió! ✨";
+            if (string.IsNullOrWhiteSpace(settings.PetBubbleLolPatch)) settings.PetBubbleLolPatch = "¡Salió nuevo parche del LoL! ⚔️";
             EnvLoader.ApplyToSettings(settings);
             return settings;
         }

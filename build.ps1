@@ -1,12 +1,14 @@
+param([string]$OutName = "ForHoney.exe")
 $ErrorActionPreference = "Stop"
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $wpf = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF"
 $fx  = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319"
 
-$outExe = Join-Path $dir "ForHoney.exe"
+$outExe = Join-Path $dir $OutName
 $iconFile = Join-Path $dir "ForHoney.ico"
 $catAsset = Join-Path $dir "loader_cat.png"
+$petDir = Join-Path $dir "pet_sprites"
 
 if (-not (Test-Path $iconFile)) {
     & powershell -ExecutionPolicy Bypass -File (Join-Path $dir "make_icon.ps1")
@@ -27,17 +29,26 @@ $sources = @(
     (Join-Path $dir "CareToastWindow.cs"),
     (Join-Path $dir "NoteItService.cs"),
     (Join-Path $dir "NoteItWidgetWindow.cs"),
+    (Join-Path $dir "PetWindow.cs"),
     (Join-Path $dir "UpdateService.cs"),
     (Join-Path $dir "UpdateWindow.cs"),
     (Join-Path $dir "MainWindow.cs"),
     (Join-Path $dir "MainWindow.Calendar.cs"),
     (Join-Path $dir "MainWindow.NoteIt.cs"),
+    (Join-Path $dir "MainWindow.Pet.cs"),
     (Join-Path $dir "MainWindow.Chat.cs"),
     (Join-Path $dir "MainWindow.Lol.cs"),
     (Join-Path $dir "MainWindow.Notes.cs"),
     (Join-Path $dir "MainWindow.Settings.cs"),
     (Join-Path $dir "App.cs")
 )
+
+$petResources = @()
+if (Test-Path $petDir) {
+    Get-ChildItem $petDir -Filter "*.png" | ForEach-Object {
+        $petResources += "/resource:$($_.FullName),pet_$($_.Name)"
+    }
+}
 
 $args = @(
     "/nologo",
@@ -56,7 +67,7 @@ $args = @(
     "/r:$fx\System.Web.Extensions.dll",
     "/r:$fx\System.Windows.Forms.dll",
     "/r:$fx\System.Drawing.dll"
-) + $sources
+) + $petResources + $sources
 
 Write-Host "Compilando ForHoney.exe..."
 & $csc @args

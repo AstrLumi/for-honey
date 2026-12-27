@@ -90,9 +90,14 @@ namespace MiAmorApp
 
         private async Task RefreshLolDataAsync(bool feedback)
         {
+            string prevPatch = _lolData != null ? _lolData.PatchVersion : "";
             if (feedback && _lolStatus != null) _lolStatus.Text = "Consultando a Riot…";
             _lolData = await LolService.RefreshLiveDataAsync(_lolData);
             if (_lolStatus != null) _lolStatus.Text = "Actualizado: " + _lolData.LastChecked + " (v" + _lolData.DDragonVersion + ")";
+            if (!string.IsNullOrEmpty(prevPatch) && _lolData != null && _lolData.PatchVersion != prevPatch)
+            {
+                NotifyPet(_settings.PetBubbleLolPatch + " (" + _lolData.PatchVersion + ")", "lol");
+            }
             if (_page == "lol") ShowPage("lol");
         }
 

@@ -33,6 +33,15 @@ namespace MiAmorApp
         public string NoteItCode { get; set; }
         public string NoteItSenderName { get; set; }
         public bool NoteItWidgetPinned { get; set; }
+        public bool PetEnabled { get; set; }
+        public string PetType { get; set; } // "seal", "cow", "cat", "horse"
+        public int PetSize { get; set; } // 64..192
+        public string PetMode { get; set; } // "walk", "sit", "eat"
+        public bool PetBubbleEnabled { get; set; }
+        public string PetBubbleNoteIt { get; set; }
+        public string PetBubbleCalendar { get; set; }
+        public string PetBubbleAiReply { get; set; }
+        public string PetBubbleLolPatch { get; set; }
 
         public AppSettings()
         {
@@ -43,6 +52,15 @@ namespace MiAmorApp
             NoteItCode = "";
             NoteItSenderName = "Amor";
             NoteItWidgetPinned = false;
+            PetEnabled = true;
+            PetType = "cat";
+            PetSize = 112;
+            PetMode = "walk";
+            PetBubbleEnabled = true;
+            PetBubbleNoteIt = "¡Tienes una nueva nota!! <3";
+            PetBubbleCalendar = "hoy tienes un evento -3-";
+            PetBubbleAiReply = "¡La IA te respondió! ✨";
+            PetBubbleLolPatch = "¡Salió nuevo parche del LoL! ⚔️";
             TransparencyOpacity = 0.55;
             UseWindowsBlur = true;
             AlwaysOnTop = false;

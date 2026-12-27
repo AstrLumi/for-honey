@@ -241,6 +241,10 @@ namespace MiAmorApp
             active.UpdatedAt = DateTime.Now.ToString("dd/MM/yyyy HH:mm");
             StorageService.SaveChatSessions(_chatSessions);
             RenderChat();
+            if (this.WindowState == WindowState.Minimized || !this.IsVisible)
+            {
+                NotifyPet(_settings.PetBubbleAiReply, "chat");
+            }
             _chatBusy = false;
             _chatSend.IsEnabled = true;
             _chatInput.Focus();

@@ -527,6 +527,7 @@ namespace MiAmorApp
                     _noteItWidget.UpdateContent(newestNew);
                 }
                 ShowNoteItToast(newestNew);
+                NotifyPet(_settings.PetBubbleNoteIt, "noteit");
             }
             else if (manual && _noteItStatus != null)
             {
