@@ -1,0 +1,10 @@
+# Secretos y credenciales locales (NUNCA subir)
+.env
+*.secret.json
+client_secret*.json
+
+# Binarios y scripts antiguos
+MiAmorApp*.exe
+build_v2.ps1
+*.pdb
+*.log
