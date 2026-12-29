@@ -189,13 +189,32 @@ namespace MiAmorApp
             if (settings.CareMessages == null || settings.CareMessages.Count == 0)
             {
                 settings.CareMessages = new List<string>(CareNotifications.Messages);
+                if (!settings.CareMsgCleanedV173)
+                {
+                    settings.CareMsgCleanedV173 = true;
+                    migrateSecrets = true;
+                }
             }
             else
             {
                 List<string> cleaned = new List<string>();
                 foreach (string cm in settings.CareMessages)
                 {
-                    if (!string.IsNullOrWhiteSpace(cm)) cleaned.Add(cm.Trim());
+                    if (string.IsNullOrWhiteSpace(cm)) continue;
+                    string trimmed = cm.Trim();
+                    if (!settings.CareMsgCleanedV173 &&
+                        (trimmed.Equals("lo siento corazon", StringComparison.OrdinalIgnoreCase) ||
+                         trimmed.Equals("lo siento corazón", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        migrateSecrets = true;
+                        continue;
+                    }
+                    cleaned.Add(trimmed);
+                }
+                if (!settings.CareMsgCleanedV173)
+                {
+                    settings.CareMsgCleanedV173 = true;
+                    migrateSecrets = true;
                 }
                 if (cleaned.Count == 0) cleaned.AddRange(CareNotifications.Messages);
                 settings.CareMessages = cleaned;
@@ -237,6 +256,7 @@ namespace MiAmorApp
                 CareMessages = settings.CareMessages != null && settings.CareMessages.Count > 0
                     ? new List<string>(settings.CareMessages)
                     : new List<string>(CareNotifications.Messages),
+                CareMsgCleanedV173 = settings.CareMsgCleanedV173,
                 UpdateRepo = settings.UpdateRepo,
                 NoteItCode = ProtectSecret(settings.NoteItCode),
                 NoteItSenderName = settings.NoteItSenderName,

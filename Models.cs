@@ -30,6 +30,7 @@ namespace MiAmorApp
 
         public bool NotificationsEnabled { get; set; }
         public List<string> CareMessages { get; set; }
+        public bool CareMsgCleanedV173 { get; set; }
         public string UpdateRepo { get; set; }
         public string NoteItCode { get; set; }
         public string NoteItSenderName { get; set; }
@@ -260,8 +261,7 @@ namespace MiAmorApp
             "ya comiste??",
             "toma awitaaa (o hazte un tecito amor)",
             "espero que estes teniendo un lindo dia T T <3",
-            "siempre estas en mi mente!!<3",
-            "lo siento corazon"
+            "siempre estas en mi mente!!<3"
         };
     }
 }

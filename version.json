@@ -1,6 +1,6 @@
 {
-  "version": "1.7.2",
-  "download_url": "https://github.com/AstrLumi/for-honey/raw/main/ForHoney_v1.7.2.exe",
-  "sha256": "a3561e1fcd774e9a66e477242e53caea8dec09097a559d647eccd8428a684319",
-  "notes": "Animación de caminata de las mascotas corregida al ciclo cronológico real de 0.60s (sin efecto de caminar hacia atrás) y con escala fija sin saltos de tamaño"
+  "version": "1.7.3",
+  "download_url": "https://github.com/AstrLumi/for-honey/raw/main/ForHoney_v1.7.3.exe",
+  "sha256": "09f68f12a390270068f630e50eab50c0826b0e975115fde56bee8d5d24ef978f",
+  "notes": "Eliminado el mensaje 'lo siento corazon' de los mensajes base para todos los usuarios (con limpieza automática al actualizar)"
 }
