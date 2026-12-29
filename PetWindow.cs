@@ -48,7 +48,7 @@ namespace MiAmorApp
         private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
 
         private const int SpriteFrameCount = 6;
-        private const int EatTotalFrames = 24; // 4 ciclos fluidos (~3.2 s) y luego se sienta a descansar
+        private const int EatTotalFrames = 30; // 5 ciclos fluidos (~3.15 s) y luego se sienta a descansar
 
         private AppSettings _settings;
         private Action<string> _onModeChanged;
@@ -131,7 +131,7 @@ namespace MiAmorApp
             };
 
             _animTimer = new DispatcherTimer();
-            _animTimer.Interval = TimeSpan.FromMilliseconds(135); // Animación fluida como los videos
+            _animTimer.Interval = TimeSpan.FromMilliseconds(105); // Ritmo real de 0.10 s por cuadro de los videos
             _animTimer.Tick += OnAnimTick;
             _animTimer.Start();
 

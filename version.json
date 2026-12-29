@@ -1,6 +1,6 @@
 {
-  "version": "1.7.1",
-  "download_url": "https://github.com/AstrLumi/for-honey/raw/main/ForHoney_v1.7.1.exe",
-  "sha256": "f93bda46b8c9c4b0a36329c5aff0fc64a50a3230555b9419bd29a60323cf9ea7",
-  "notes": "Memoria de juego en el chatbot (recuerda si hablas de Minecraft o LoL sin repetir el nombre del juego), límites de altura de construcción y mecánicas de Minecraft ampliadas, y búsqueda inteligente en Minecraft Wiki con corrección de errores"
+  "version": "1.7.2",
+  "download_url": "https://github.com/AstrLumi/for-honey/raw/main/ForHoney_v1.7.2.exe",
+  "sha256": "a3561e1fcd774e9a66e477242e53caea8dec09097a559d647eccd8428a684319",
+  "notes": "Animación de caminata de las mascotas corregida al ciclo cronológico real de 0.60s (sin efecto de caminar hacia atrás) y con escala fija sin saltos de tamaño"
 }
