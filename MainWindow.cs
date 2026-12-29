@@ -107,9 +107,9 @@ namespace MiAmorApp
             };
             ScheduleNextCareNotification();
 
-            // Periodic background check for updates on GitHub Releases
+            // Periodic background check for updates on GitHub
             _updateTimer = new DispatcherTimer();
-            _updateTimer.Interval = TimeSpan.FromMinutes(30);
+            _updateTimer.Interval = TimeSpan.FromMinutes(10);
             _updateTimer.Tick += async delegate { await CheckUpdatesInBackgroundAsync(); };
             _updateTimer.Start();
 
@@ -124,7 +124,7 @@ namespace MiAmorApp
         {
             string repo = string.IsNullOrWhiteSpace(_settings.UpdateRepo) ? UpdateService.DefaultRepo : _settings.UpdateRepo;
             UpdateInfo info = await UpdateService.CheckForUpdateAsync(repo);
-            if (info != null && info.Available)
+            if (info != null)
             {
                 _pendingUpdate = info;
                 UpdateArrowStyle();
@@ -135,13 +135,16 @@ namespace MiAmorApp
         {
             if (_updateArrowBtn == null) return;
             bool hasNew = _pendingUpdate != null && _pendingUpdate.Available;
-            _updateArrowBtn.Background = hasNew ? UiHelpers.Hex("#22C55E") : UiHelpers.HexA("#22C55E", UiHelpers.IsLight() ? (byte)42 : (byte)52);
-            _updateArrowBtn.BorderBrush = UiHelpers.Hex("#22C55E");
-            _updateArrowBtn.BorderThickness = new Thickness(1);
-            _updateArrowBtn.Foreground = hasNew ? Brushes.White : UiHelpers.Hex(UiHelpers.IsLight() ? "#15803D" : "#4ADE80");
-            _updateArrowBtn.ToolTip = hasNew
-                ? "¡Actualización v" + _pendingUpdate.LatestVersion + " disponible! — clic para actualizar"
-                : "Buscar actualización (instalada: v" + UpdateService.CurrentVersion + ")";
+            _updateArrowBtn.Visibility = hasNew ? Visibility.Visible : Visibility.Collapsed;
+            _updateArrowBtn.IsEnabled = hasNew;
+            if (hasNew)
+            {
+                _updateArrowBtn.Background = UiHelpers.Hex("#22C55E");
+                _updateArrowBtn.BorderBrush = UiHelpers.Hex("#22C55E");
+                _updateArrowBtn.BorderThickness = new Thickness(1);
+                _updateArrowBtn.Foreground = Brushes.White;
+                _updateArrowBtn.ToolTip = "¡Actualización v" + _pendingUpdate.LatestVersion + " disponible! — clic para actualizar";
+            }
         }
 
         private async void OnUpdateArrowClicked()

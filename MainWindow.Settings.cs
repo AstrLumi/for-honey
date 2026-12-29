@@ -510,7 +510,7 @@ namespace MiAmorApp
             // ===== Actualizaciones =====
             StackPanel up = new StackPanel();
             up.Children.Add(UiHelpers.Label(
-                "Versión instalada: v" + UpdateService.CurrentVersion + "  ·  Pulsa la flechita verde arriba para actualizar cuando quieras.",
+                "Versión instalada: v" + UpdateService.CurrentVersion + "  ·  Cuando haya una nueva versión en GitHub, aparecerá la flechita verde arriba a la derecha.",
                 12, UiHelpers.SubC, FontWeights.Normal));
             TextBox repoBox = UiHelpers.Input(_settings.UpdateRepo);
             repoBox.ToolTip = "Ej: tu-usuario/for-honey";
