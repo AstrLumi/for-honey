@@ -14,11 +14,12 @@ Aplicación de escritorio emergente para Windows hecha en C# / WPF (.NET Framewo
 - **Actualizador integrado:** flechita verde estilo Discord con verificación obligatoria de dominio HTTPS de GitHub, integridad **SHA-256** y reemplazo seguro vía PowerShell UTF-8.
 
 ## Transparencia, Seguridad y Conexiones de Red
-- **Inicio automático y bandeja del sistema:** por defecto, al abrirse por primera vez registra el inicio automático del usuario (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run\ForHoney`) y al pulsar `X` se minimiza a la bandeja del sistema (para salir por completo: clic derecho en el ícono de la bandeja → *Salir completamente* o desde *Ajustes*). Puedes activar/desactivar el inicio automático en *Ajustes* o con `InstalarInicioAutomatico.ps1 -Desactivar`.
+- **Inicio automático y bandeja del sistema:** por defecto, al abrirse por primera vez registra el inicio automático del usuario (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run\ForHoney`) y al pulsar `X` se minimiza a la bandeja del sistema (para salir por completo: clic derecho en el ícono de la bandeja → *Salir completamente* o desde *Ajustes*). Puedes activar o desactivar el inicio automático en cualquier momento desde *Ajustes*.
 - **Cifrado de credenciales en reposo:** todos los secretos en `%APPDATA%\MiAmorApp\settings.json` (tokens de Google/Notion, API key de IA, código NoteIt y URLs `.ics`) se cifran localmente con **Windows DPAPI** (`ProtectedData`, ámbito de usuario actual).
 - **Conexiones salientes:**
   - `https://ntfy.sh/fh26e_<hash>`: sincronización cada 12s de sobres cifrados E2EE de NoteIt (solo los dispositivos con el código secreto pueden descifrar o autenticar mensajes).
-  - `https://raw.githubusercontent.com/AstrLumi/for-honey/main/version.json` y `github.com`: comprobación de actualizaciones al iniciar y cada 30 min (descarga validada con SHA-256).
+  - `https://raw.githubusercontent.com/AstrLumi/for-honey/main/version.json` y `github.com`: comprobación de actualizaciones al iniciar y cada 10 min (descarga validada con SHA-256).
+  - `https://es.minecraft.wiki/api.php`: consultas de respaldo de Minecraft en español desde el chatbot integrado.
   - `https://ddragon.leagueoflegends.com` y `https://www.leagueoflegends.com`: versión del parche, retratos y enlace a notas oficiales.
   - APIs de Google, Notion, Gemini, OpenAI u Ollama: únicamente si el usuario los configura explícitamente.
 

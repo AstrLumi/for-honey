@@ -18,7 +18,6 @@ $sources = @(
     (Join-Path $dir "Models.cs"),
     (Join-Path $dir "EnvLoader.cs"),
     (Join-Path $dir "StorageService.cs"),
-    (Join-Path $dir "WindowBlurHelper.cs"),
     (Join-Path $dir "CalendarService.cs"),
     (Join-Path $dir "GoogleService.cs"),
     (Join-Path $dir "NotionService.cs"),

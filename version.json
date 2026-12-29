@@ -1,6 +1,6 @@
 {
   "version": "1.7.4",
-  "download_url": "https://github.com/AstrLumi/for-honey/raw/main/ForHoney_v1.7.4.exe",
-  "sha256": "2fbaa2a3c1d606e2ed97db8d5f542c20c03a84ca6de0c0a4a3d4f2a115b022f8",
+  "download_url": "https://github.com/AstrLumi/for-honey/raw/main/ForHoney.exe",
+  "sha256": "ee824abd0f25ebedb0154fc4d82d3938c1c1a85563cd8d82589a6505f8c2b731",
   "notes": "El botón verde de actualización ahora solo aparece cuando existe una versión más reciente disponible en GitHub (con revisión automática cada 10 minutos)"
 }
