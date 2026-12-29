@@ -186,6 +186,21 @@ namespace MiAmorApp
             if (string.IsNullOrWhiteSpace(settings.PetBubbleAiReply)) settings.PetBubbleAiReply = "¡La IA te respondió! ✨";
             if (string.IsNullOrWhiteSpace(settings.PetBubbleLolPatch)) settings.PetBubbleLolPatch = "¡Salió nuevo parche del LoL! ⚔️";
 
+            if (settings.CareMessages == null || settings.CareMessages.Count == 0)
+            {
+                settings.CareMessages = new List<string>(CareNotifications.Messages);
+            }
+            else
+            {
+                List<string> cleaned = new List<string>();
+                foreach (string cm in settings.CareMessages)
+                {
+                    if (!string.IsNullOrWhiteSpace(cm)) cleaned.Add(cm.Trim());
+                }
+                if (cleaned.Count == 0) cleaned.AddRange(CareNotifications.Messages);
+                settings.CareMessages = cleaned;
+            }
+
             EnvLoader.ApplyToSettings(settings);
             if (migrateSecrets) SaveSettings(settings);
             return settings;
@@ -219,6 +234,9 @@ namespace MiAmorApp
                 NotionDatabaseId = settings.NotionDatabaseId,
                 NotionDatabaseName = settings.NotionDatabaseName,
                 NotificationsEnabled = settings.NotificationsEnabled,
+                CareMessages = settings.CareMessages != null && settings.CareMessages.Count > 0
+                    ? new List<string>(settings.CareMessages)
+                    : new List<string>(CareNotifications.Messages),
                 UpdateRepo = settings.UpdateRepo,
                 NoteItCode = ProtectSecret(settings.NoteItCode),
                 NoteItSenderName = settings.NoteItSenderName,

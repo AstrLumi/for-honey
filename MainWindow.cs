@@ -222,7 +222,9 @@ namespace MiAmorApp
         {
             try
             {
-                string[] pool = CareNotifications.Messages;
+                string[] pool = (_settings.CareMessages != null && _settings.CareMessages.Count > 0)
+                    ? _settings.CareMessages.ToArray()
+                    : CareNotifications.Messages;
                 int idx = _rng.Next(pool.Length);
                 if (pool.Length > 1 && idx == _lastCareIndex)
                 {

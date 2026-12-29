@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
@@ -15,6 +17,39 @@ namespace MiAmorApp
 {
     public class PetWindow : Window
     {
+        private const int WM_WINDOWPOSCHANGING = 0x0046;
+        private const int GWL_EXSTYLE = -20;
+        private const int WS_EX_TOOLWINDOW = 0x00000080;
+        private const uint SWP_NOSIZE = 0x0001;
+        private const uint SWP_NOMOVE = 0x0002;
+        private const uint SWP_NOZORDER = 0x0004;
+        private const uint SWP_NOACTIVATE = 0x0010;
+        private static readonly IntPtr HWND_BOTTOM = new IntPtr(1);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct WINDOWPOS
+        {
+            public IntPtr hwnd;
+            public IntPtr hwndInsertAfter;
+            public int x;
+            public int y;
+            public int cx;
+            public int cy;
+            public uint flags;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+        [DllImport("user32.dll")]
+        private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+        [DllImport("user32.dll")]
+        private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+
+        private const int SpriteFrameCount = 6;
+        private const int EatTotalFrames = 24; // 4 ciclos fluidos (~3.2 s) y luego se sienta a descansar
+
         private AppSettings _settings;
         private Action<string> _onModeChanged;
 
@@ -43,6 +78,7 @@ namespace MiAmorApp
         private int _walkDir = 1; // 1 = right (sprites face right), -1 = left
         private int _pauseTicks = 0;
         private int _idleTicks = 0;
+        private int _eatFrameCount = 0;
         private double _idleTiltAngle = 0;
 
         // Drag vs click tracking
@@ -60,7 +96,7 @@ namespace MiAmorApp
             this.WindowStyle = WindowStyle.None;
             this.AllowsTransparency = true;
             this.Background = Brushes.Transparent;
-            this.Topmost = true;
+            this.Topmost = false; // Se queda en el escritorio sin tapar ventanas abiertas
             this.ShowInTaskbar = false;
             this.ShowActivated = false;
             this.ResizeMode = ResizeMode.NoResize;
@@ -70,21 +106,37 @@ namespace MiAmorApp
             BuildVisualTree();
             ApplySettings(_settings);
 
+            this.SourceInitialized += delegate
+            {
+                IntPtr hwnd = new WindowInteropHelper(this).Handle;
+                if (hwnd != IntPtr.Zero)
+                {
+                    int exStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
+                    SetWindowLong(hwnd, GWL_EXSTYLE, exStyle | WS_EX_TOOLWINDOW);
+                    HwndSource src = HwndSource.FromHwnd(hwnd);
+                    if (src != null) src.AddHook(DesktopBottomWndProc);
+                    SendToDesktopBottom();
+                }
+            };
+
+            this.Activated += delegate { SendToDesktopBottom(); };
+
             this.Loaded += delegate
             {
                 Rect area = SystemParameters.WorkArea;
                 this.Left = area.Right - this.Width - 24;
                 this.Top = area.Bottom - this.Height;
                 ClampToWorkArea();
+                SendToDesktopBottom();
             };
 
             _animTimer = new DispatcherTimer();
-            _animTimer.Interval = TimeSpan.FromMilliseconds(260);
+            _animTimer.Interval = TimeSpan.FromMilliseconds(135); // Animación fluida como los videos
             _animTimer.Tick += OnAnimTick;
             _animTimer.Start();
 
             _moveTimer = new DispatcherTimer();
-            _moveTimer.Interval = TimeSpan.FromMilliseconds(40);
+            _moveTimer.Interval = TimeSpan.FromMilliseconds(36);
             _moveTimer.Tick += OnMoveTick;
             _moveTimer.Start();
 
@@ -94,6 +146,33 @@ namespace MiAmorApp
                 if (_moveTimer != null) _moveTimer.Stop();
                 if (_bubbleHideTimer != null) _bubbleHideTimer.Stop();
             };
+        }
+
+        private IntPtr DesktopBottomWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == WM_WINDOWPOSCHANGING && lParam != IntPtr.Zero)
+            {
+                WINDOWPOS wp = (WINDOWPOS)Marshal.PtrToStructure(lParam, typeof(WINDOWPOS));
+                if ((wp.flags & SWP_NOZORDER) == 0)
+                {
+                    wp.hwndInsertAfter = HWND_BOTTOM;
+                    Marshal.StructureToPtr(wp, lParam, true);
+                }
+            }
+            return IntPtr.Zero;
+        }
+
+        private void SendToDesktopBottom()
+        {
+            try
+            {
+                IntPtr hwnd = new WindowInteropHelper(this).Handle;
+                if (hwnd != IntPtr.Zero)
+                {
+                    SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                }
+            }
+            catch { }
         }
 
         private void BuildVisualTree()
@@ -388,9 +467,19 @@ namespace MiAmorApp
             UpdateCurrentSprite();
         }
 
-        private void SetMode(string mode)
+        public void TriggerEat()
+        {
+            SetMode("eat");
+        }
+
+        public void SetMode(string mode)
         {
             _settings.PetMode = mode;
+            if (mode == "eat")
+            {
+                _eatFrameCount = 0;
+            }
+            _idleTicks = 0;
             _idleTiltAngle = 0;
             _headTiltTransform.Angle = 0;
             _bobTransform.Y = 0;
@@ -483,11 +572,21 @@ namespace MiAmorApp
             _dragging = false;
         }
 
-        // ===== Animación (caminar / sentada parpadeando y moviendo cabecita / comiendo) =====
+        // ===== Animación fluida de 6 cuadros (caminar / sentada descansando / comer una vez y sentarse) =====
 
         private void OnAnimTick(object sender, EventArgs e)
         {
             _animTick++;
+            if ((_settings.PetMode ?? "walk") == "eat")
+            {
+                _eatFrameCount++;
+                if (_eatFrameCount >= EatTotalFrames)
+                {
+                    // Al terminar de comer, se queda sentada descansando (no en loop)
+                    SetMode("sit");
+                    return;
+                }
+            }
             UpdateCurrentSprite();
         }
 
@@ -515,7 +614,7 @@ namespace MiAmorApp
             double minLeft = area.Left - sidePad + 6;
             double maxLeft = area.Right - this.Width + sidePad - 6;
 
-            double nextLeft = this.Left + (_walkDir * 1.6);
+            double nextLeft = this.Left + (_walkDir * 1.5);
             if (nextLeft <= minLeft)
             {
                 nextLeft = minLeft;
@@ -539,39 +638,39 @@ namespace MiAmorApp
             if (mode == "walk")
             {
                 bool paused = _pauseTicks > 0 || _menuOpen;
-                string pose = paused ? "sit1" : ((_animTick % 2 == 0) ? "walk1" : "walk2");
+                string pose = paused ? "sit0" : ("walk" + (_animTick % SpriteFrameCount));
                 _spriteImg.Source = LoadPetSprite(pet, pose);
                 _flipTransform.ScaleX = paused ? 1 : _walkDir;
                 _headTiltTransform.Angle = 0;
-                _bobTransform.Y = paused ? 0 : ((_animTick % 2 == 0) ? -2.0 : 0.0);
+                _bobTransform.Y = 0;
             }
             else if (mode == "sit")
             {
                 _idleTicks++;
-                // Parpadeo natural real (sit2) de vez en cuando + inclinación suave de cabecita!
-                bool blinking = (_idleTicks % 13 == 0) || (_idleTicks % 13 == 1);
-                _spriteImg.Source = LoadPetSprite(pet, blinking ? "sit2" : "sit1");
+                // Ciclo suave de 6 cuadros en reposo (parpadeo y movimiento fluido del video original)
+                int sitFrame = (_idleTicks / 2) % SpriteFrameCount;
+                _spriteImg.Source = LoadPetSprite(pet, "sit" + sitFrame);
                 _flipTransform.ScaleX = 1;
 
-                if (_idleTicks % 16 == 0)
+                if (_idleTicks % 28 == 0)
                 {
                     int r = _rng.Next(3);
-                    _idleTiltAngle = (r == 0) ? -4.5 : ((r == 1) ? 4.5 : 0.0);
+                    _idleTiltAngle = (r == 0) ? -3.0 : ((r == 1) ? 3.0 : 0.0);
                 }
-                else if (_idleTicks % 16 == 5)
+                else if (_idleTicks % 28 == 8)
                 {
                     _idleTiltAngle = 0.0;
                 }
                 _headTiltTransform.Angle = _idleTiltAngle;
-                _bobTransform.Y = (_animTick % 4 < 2) ? 0.0 : -1.4;
+                _bobTransform.Y = 0;
             }
-            else // "eat"
+            else // "eat" (se detiene automáticamente tras EatTotalFrames y pasa a "sit")
             {
-                string pose = (_animTick % 2 == 0) ? "eat1" : "eat2";
-                _spriteImg.Source = LoadPetSprite(pet, pose);
+                int eatFrame = _eatFrameCount % SpriteFrameCount;
+                _spriteImg.Source = LoadPetSprite(pet, "eat" + eatFrame);
                 _flipTransform.ScaleX = 1;
-                _headTiltTransform.Angle = (_animTick % 2 == 0) ? -2.0 : 2.0;
-                _bobTransform.Y = (_animTick % 2 == 0) ? 0.0 : -1.2;
+                _headTiltTransform.Angle = 0;
+                _bobTransform.Y = 0;
             }
         }
 

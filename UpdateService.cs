@@ -25,7 +25,7 @@ namespace MiAmorApp
 
     public static class UpdateService
     {
-        public const string CurrentVersion = "1.6.0";
+        public const string CurrentVersion = "1.7.0";
         public const string DefaultRepo = "AstrLumi/for-honey";
 
         private static readonly Regex Sha256Rx = new Regex(@"^[0-9A-Fa-f]{64}$", RegexOptions.Compiled);

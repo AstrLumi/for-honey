@@ -85,7 +85,7 @@ namespace MiAmorApp
             StackPanel topBody = new StackPanel();
             topBody.Children.Add(Row(
                 "Activar mascota en el escritorio",
-                "Se pasea libremente sin modificar nada. Puedes arrastrarla y al hacer clic salen 3 circulitos sobre su cabeza (caminar, sentarse, comer).",
+                "Se queda en el escritorio sin tapar tus ventanas abiertas. Puedes arrastrarla y al hacer clic salen 3 circulitos alrededor (caminar, sentarse, dar de comer).",
                 UiHelpers.Toggle(_settings.PetEnabled, delegate(bool v)
                 {
                     _settings.PetEnabled = v;
@@ -113,16 +113,17 @@ namespace MiAmorApp
 
             topBody.Children.Add(Row(
                 "Acción actual",
-                "También puedes cambiarla haciendo clic directamente sobre la mascota.",
+                "Al darle de comer, come unos segundos y luego se sienta a descansar automáticamente.",
                 UiHelpers.Chips(
                     new string[] { "walk", "sit", "eat" },
-                    new string[] { "Caminar libre", "Sentada", "Comiendo" },
+                    new string[] { "Caminar libre", "Sentada", "Dar de comer" },
                     _settings.PetMode ?? "walk",
                     delegate(string m)
                     {
                         _settings.PetMode = m;
                         StorageService.SaveSettings(_settings);
                         SyncPetWindow();
+                        if (m == "eat" && _petWindow != null) _petWindow.TriggerEat();
                     })));
 
             root.Children.Add(Section("\uE771", "Tu Mascota de Escritorio", topBody));
@@ -213,7 +214,7 @@ namespace MiAmorApp
                 Width = 76,
                 Height = 76,
                 Stretch = Stretch.Uniform,
-                Source = PetWindow.LoadPetSpriteStatic(petKey, "sit1"),
+                Source = PetWindow.LoadPetSpriteStatic(petKey, "sit0"),
                 HorizontalAlignment = HorizontalAlignment.Center
             };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.NearestNeighbor);

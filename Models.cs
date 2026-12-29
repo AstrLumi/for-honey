@@ -29,6 +29,7 @@ namespace MiAmorApp
         public List<CalendarSource> CalendarSources { get; set; }
 
         public bool NotificationsEnabled { get; set; }
+        public List<string> CareMessages { get; set; }
         public string UpdateRepo { get; set; }
         public string NoteItCode { get; set; }
         public string NoteItSenderName { get; set; }
@@ -48,6 +49,7 @@ namespace MiAmorApp
             ThemeMode = "dark";
             UseTransparentMode = false; FontScale = 1.0; SidebarHidden = false; GoogleClientId = ""; GoogleClientSecret = ""; GoogleRedirectUri = EnvLoader.DefaultRedirectUri; GoogleScopes = EnvLoader.DefaultScopes; GoogleRefreshToken = ""; GoogleEmail = ""; NotionToken = ""; NotionDatabaseId = ""; NotionDatabaseName = "";
             NotificationsEnabled = true;
+            CareMessages = new List<string>(CareNotifications.Messages);
             UpdateRepo = "AstrLumi/for-honey";
             NoteItCode = "";
             NoteItSenderName = "Amor";

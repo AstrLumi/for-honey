@@ -1,12 +1,28 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
 
 namespace MiAmorApp
 {
     public static class KnowledgeBase
     {
+        private static readonly HttpClient WikiHttp = CreateWikiClient();
+        private static readonly JavaScriptSerializer WikiJson = new JavaScriptSerializer();
+
+        private static HttpClient CreateWikiClient()
+        {
+            try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls12; } catch { }
+            HttpClient c = new HttpClient();
+            c.Timeout = TimeSpan.FromSeconds(8);
+            c.DefaultRequestHeaders.Add("User-Agent", "ForHoney/1.7 (Minecraft Helper)");
+            return c;
+        }
         private class MatchupEntry
         {
             public string Champ;
@@ -82,7 +98,23 @@ namespace MiAmorApp
             new CraftEntry { Keys = new string[] { "piedra de afilar", "afiladora", "grindstone" }, Name = "Piedra de afilar", Recipe = "2 Palos (arriba lados) + 1 Losa de piedra (arriba centro) + 2 Tablones (medio lados)." },
             new CraftEntry { Keys = new string[] { "vela", "candle" }, Name = "Vela", Recipe = "1 Hilo arriba + 1 Panal de miel debajo." },
             new CraftEntry { Keys = new string[] { "catalejo", "spyglass" }, Name = "Catalejo", Recipe = "1 Fragmento de amatista (arriba) + 2 Lingotes de cobre (medio y abajo en columna)." },
-            new CraftEntry { Keys = new string[] { "maza", "mace" }, Name = "Maza (Mace)", Recipe = "1 Núcleo pesado (Heavy Core, de las Trial Chambers) arriba + 1 Vara de Breeze (Breeze Rod) debajo." }
+            new CraftEntry { Keys = new string[] { "maza", "mace", "nucleo pesado", "heavy core" }, Name = "Maza (Mace)", Recipe = "1 Núcleo pesado (Heavy Core, se obtiene en las Bóvedas Ominosas de las Trial Chambers) arriba + 1 Vara de Breeze (Breeze Rod) debajo." },
+            new CraftEntry { Keys = new string[] { "cuerno", "cabra", "goat horn" }, Name = "Cómo conseguir un Cuerno de Cabra", Recipe = "1) Busca cabras en montañas nevadas (Picos helados / Laderas nevadas).\n2) Atrae una cabra con trigo y quédate quieto delante de un bloque sólido natural (tronco, piedra, mena de hierro/carbón/cobre/esmeralda o hielo compacto).\n3) Cuando la cabra baje la cabeza para embestirte, hazte a un lado para que choque contra el bloque: ¡soltará su cuerno!\n• Cada cabra puede soltar hasta 2 cuernos. Hay 8 sonidos distintos (4 de cabras normales y 4 raros de cabras gritonas). También aparecen en cofres de Puestos de Saqueadores." },
+            new CraftEntry { Keys = new string[] { "elitro", "elytra", "alas" }, Name = "Cómo conseguir Elitros (Elytra)", Recipe = "1) Derrota al Ender Dragon y cruza el portal pequeño del End (End Gateway) con una Perla de Ender.\n2) Explora las End Cities hasta encontrar una con un Barco del End flotando.\n3) Dentro del barco (protegido por 1 Shulker) están los Elitros colgados en un marco.\n• Encántalos siempre con Irrompibilidad III y Reparación (Mending), y repáralos con Membranas de Phantom." },
+            new CraftEntry { Keys = new string[] { "tridente", "trident" }, Name = "Cómo conseguir un Tridente", Recipe = "Los tridentes NO se craftean: los sueltan los Ahogados (Drowned) que aparecen llevando uno en la mano en océanos y ríos.\n• En Java Edition solo tienen ~8.5% de probabilidad de soltarlo (sube hasta 11.5% con Saqueo III).\n• Mejores encantamientos: Lealtad III (regresa solo), Empalamiento V, Conductividad (rayos en tormenta) o Propulsión/Riptide III (volar en lluvia/agua)." },
+            new CraftEntry { Keys = new string[] { "totem", "tótem", "inmortalidad" }, Name = "Cómo conseguir el Tótem de Inmortalidad", Recipe = "Los sueltan los Evocadores (Evokers):\n• En las Mansiones del Bosque (Woodland Mansion), o\n• Mucho más fácil: iniciando una Invasión (Raid) en una aldea tras beber una Botella Ominosa (de un capitán saqueador). Llévalo en la mano secundaria para revivir automáticamente si mueres." },
+            new CraftEntry { Keys = new string[] { "conducto", "corazon del mar", "corazón del mar", "conduit" }, Name = "Corazón del Mar y Conducto", Recipe = "• Corazón del Mar: encuéntralo en Tesoros Enterrados usando mapas de naufragios o ruinas oceánicas (cava en X=9, Z=9 dentro del chunk del tesoro).\n• Conducto: 8 Caparazones de Nautilo alrededor + 1 Corazón del Mar en el centro. Rodéalo bajo el agua con un marco de prismarina para respirar, ver y minar rápido bajo el agua." },
+            new CraftEntry { Keys = new string[] { "esponja", "sponge" }, Name = "Cómo conseguir Esponjas", Recipe = "Se consiguen en Monumentos Oceánicos (salas de esponjas o matando a los 3 Guardianes Ancianos).\n• Para secar esponjas mojadas: mételas en un horno o simplemente colócalas en el Nether (se secan al instante)." },
+            new CraftEntry { Keys = new string[] { "wither", "estrella del nether", "cabeza de wither" }, Name = "Cómo invocar al Wither y conseguir la Estrella del Nether", Recipe = "1) Consigue 3 Cráneos de Esqueleto Wither en Fortalezas del Nether (usa Saqueo III).\n2) Coloca 4 bloques de Arena de Almas o Tierra de Almas en forma de T y pon los 3 cráneos encima.\n3) Al derrotarlo suelta la Estrella del Nether (necesaria para craftear el Faro/Beacon)." },
+            new CraftEntry { Keys = new string[] { "warden", "ciudad antigua", "ancient city", "sculk" }, Name = "Warden y Ciudad Antigua", Recipe = "Se encuentra bajo montañas altas alrededor de Y = -51.\n• Usa lana o agáchate (Shift) para no activar sensores/chilladores de Sculk (al cuarto aviso aparece el Warden).\n• Lleva bolas de nieve para distraerlo, azada para romper bloques de Sculk y busca los cofres con el encantamiento Sigilo Veloz (Swift Sneak)." },
+            new CraftEntry { Keys = new string[] { "curar aldeano", "aldeano zombi", "aldeano zombie" }, Name = "Cómo curar un Aldeano Zombi (descuentos enormes)", Recipe = "1) Lánzale una Poción arrojadiza de Debilidad (Ojo de araña fermentado + pólvora).\n2) Dale una Manzana Dorada (clic derecho).\n3) Empezará a temblar con partículas rojas; protégelo del sol y en 2–5 minutos volverá a ser aldeano con precios súper baratos." },
+            new CraftEntry { Keys = new string[] { "armadillo", "armadura de lobo", "lobo", "perro" }, Name = "Armadillo y Armadura de Lobo", Recipe = "• Los armadillos aparecen en Sabanas y Badlands.\n• Usa un Pincel (1 pluma + 1 lingote de cobre + 1 palo) sobre un armadillo para sacarle Escamas de Armadillo sin hacerle daño.\n• Crafteo de Armadura de Lobo: 6 Escamas de Armadillo en forma de H/silla en la mesa de crafteo." },
+            new CraftEntry { Keys = new string[] { "sniffer", "olfateador", "huevo de sniffer" }, Name = "Cómo conseguir al Sniffer", Recipe = "Usa un Pincel sobre Arena Sospechosa en Ruinas Oceánicas cálidas para encontrar un Huevo de Sniffer.\n• Pon el huevo sobre un bloque de Musgo (eclosiona en 10 min en lugar de 20 min). Al crecer desentierra semillas antiguas." },
+            new CraftEntry { Keys = new string[] { "ajolote", "axolotl" }, Name = "Cómo conseguir un Ajolote", Recipe = "Aparecen en Cuevas Frondosas (Lush Caves) en agua sobre bloques de arcilla.\n• Recógelo con un Cubo de Agua y reprodúcelos con Cubos de Peces Tropicales." },
+            new CraftEntry { Keys = new string[] { "etiqueta", "name tag", "silla de montar", "montura" }, Name = "Etiquetas de nombre y Sillas de montar", Recipe = "• Etiqueta de nombre (Name Tag): tradeo nivel Maestro con un aldeano Bibliotecario (20 esmeraldas), pescando o en cofres de mazmorras/minas.\n• Silla de montar: tradeo con Peletero (Leatherworker), pescando, en cofres de fortalezas/templos o matando Devastadores." },
+            new CraftEntry { Keys = new string[] { "disco", "musica", "música", "jukebox", "tocadiscos" }, Name = "Cómo conseguir Discos de Música", Recipe = "Haz que un Esqueleto mate a un Creeper con una flecha (bájale vida al Creeper primero): soltará un disco aleatorio. También hay discos especiales en Bastiones (Pigstep), Ciudades Antiguas (5) y Trial Chambers (Creator/Precipice)." },
+            new CraftEntry { Keys = new string[] { "pocion", "poción", "pociones", "alquimia", "verruga" }, Name = "Recetas clave de Pociones en Minecraft", Recipe = "Base (Poción Rara): Botella de agua + Verruga del Nether.\n• Curación: + Sandía reluciente  |  Regeneración: + Lágrima de Ghast\n• Fuerza: + Polvo de Blaze  |  Velocidad: + Azúcar\n• Resistencia al fuego: + Crema de Magma  |  Respiración acuática: + Pez globo\n• Visión nocturna: + Zanahoria dorada (+ Ojo fermentado = Invisibilidad)\n• Caída lenta: + Membrana de Phantom  |  Debilidad: Agua + Ojo fermentado\n• Modificadores: + Redstone (más tiempo), + Piedra luminosa (nivel II), + Pólvora (arrojadiza)." },
+            new CraftEntry { Keys = new string[] { "reparacion", "reparación", "mending", "fortuna", "toque de seda", "encantamiento", "encantar" }, Name = "Mejores Encantamientos en Minecraft", Recipe = "• Reparación (Mending): no sale en mesa; consíguelo poniendo y quitando un Atril frente a un aldeano sin tradeos hasta que ofrezca el libro.\n• Pico principal: Eficiencia V + Irrompibilidad III + Reparación + Fortuna III (y otro con Toque de Seda).\n• Armadura: Protección IV + Irrompibilidad III + Reparación (+ Caída de Pluma IV en botas, Respiración III en casco).\n• Espada: Filo V + Saqueo III + Aspecto Ígneo II + Irrompibilidad III + Reparación." }
         };
 
         public static string TryAnswerLol(string message, LolPatchData lolData)
@@ -220,30 +252,24 @@ namespace MiAmorApp
             return null;
         }
 
-        public static string TryAnswerMinecraft(string message)
+        public static string TryAnswerMinecraftLocal(string message)
         {
             string lower = Normalize(message);
 
-            bool mentionsMc = lower.Contains("mine") || lower.Contains("minecraft") || lower.Contains("crafte") ||
-                              lower.Contains("chunk") || lower.Contains("slime") || lower.Contains("nether") ||
-                              lower.Contains("diamante") || lower.Contains("redstone") || lower.Contains("aldeano") ||
-                              lower.Contains("encantamiento") || lower.Contains("shulker") || lower.Contains("beacon") ||
-                              lower.Contains("faro") || lower.Contains("yunque") || lower.Contains("tolva") ||
-                              lower.Contains("piston") || lower.Contains("pocion") || lower.Contains("ender");
-
-            if (!mentionsMc) return null;
-
-            // 1. Specific crafting recipes
+            // 1. Specific crafting / obtaining entries (always check even if word "minecraft" wasn't repeated)
             foreach (CraftEntry c in MinecraftCrafts)
             {
                 foreach (string k in c.Keys)
                 {
                     if (lower.Contains(Normalize(k)))
                     {
-                        return "Crafteo en Minecraft — " + c.Name + ":\n" + c.Recipe;
+                        return c.Name + ":\n" + c.Recipe;
                     }
                 }
             }
+
+            bool mentionsMc = IsMinecraftQuestion(lower);
+            if (!mentionsMc) return null;
 
             // 2. Chunks (Slime chunks, spawn chunks, chunk borders, chunk loading)
             if (lower.Contains("chunk") || lower.Contains("slime"))
@@ -258,7 +284,7 @@ namespace MiAmorApp
                 }
                 else
                 {
-                    sb.AppendLine("• Carga de chunks (Chunk Loader): En Java, los Spawn Chunks cercanos al punto inicial del mundo siempre cargan (radio reducido a 3×3 desde 1.20.5). También puedes mantener chunks cargados enviando un ítem o vagoneta por un portal del Nether cada 15 segundos.");
+                    sb.AppendLine("• Carga de chunks (Chunk Loader): En Java, los Spawn Chunks cercanos al punto inicial del mundo siempre cargan (radio 3×3 desde 1.20.5). También puedes mantener chunks cargados enviando un ítem o vagoneta por un portal del Nether cada 15 segundos.");
                     sb.AppendLine("• Distancia de simulación vs renderizado: Las granjas, hornos y cultivos solo avanzan dentro de la distancia de simulación (y los mobs aparecen entre 24 y 128 bloques del jugador).");
                 }
                 return sb.ToString().Trim();
@@ -292,12 +318,74 @@ namespace MiAmorApp
                        "• Granja de mobs: construye sobre océano o a +128 bloques de altura para que solo spawneen dentro de tu plataforma.";
             }
 
-            if (lower.Contains("crafte"))
-            {
-                return "Puedo darte recetas exactas de Minecraft! Pregúntame por ejemplo: \"cómo craftear una tolva\", \"crafteo del observador\", \"mesa de encantamientos\", \"yunque\", \"netherite\", \"faro\" o \"maza\".";
-            }
+            return null;
+        }
 
-            return "Sé bastante de Minecraft! Pregúntame por crafteos (tolva, pistón, faro, observador, netherite, mesa de encantamientos...), dudas de chunks / slime chunks, mejores capas para minar o portales del Nether.";
+        public static bool IsMinecraftQuestion(string lower)
+        {
+            return lower.Contains("mine") || lower.Contains("minecraft") || lower.Contains("crafte") ||
+                   lower.Contains("chunk") || lower.Contains("slime") || lower.Contains("nether") ||
+                   lower.Contains("diamante") || lower.Contains("redstone") || lower.Contains("aldeano") ||
+                   lower.Contains("encantamiento") || lower.Contains("shulker") || lower.Contains("beacon") ||
+                   lower.Contains("faro") || lower.Contains("yunque") || lower.Contains("tolva") ||
+                   lower.Contains("piston") || lower.Contains("pocion") || lower.Contains("ender") ||
+                   lower.Contains("cuerno") || lower.Contains("elitro") || lower.Contains("tridente") ||
+                   lower.Contains("warden") || lower.Contains("wither") || lower.Contains("bioma") ||
+                   lower.Contains("mob") || lower.Contains("bloque");
+        }
+
+        public static async Task<string> TryAnswerMinecraftAsync(string message)
+        {
+            string local = TryAnswerMinecraftLocal(message);
+            if (local != null) return local;
+
+            string lower = Normalize(message);
+            if (!IsMinecraftQuestion(lower)) return null;
+
+            // Consulta automática en vivo a la Wiki oficial de Minecraft en español (¡sin necesidad de API key!)
+            string wiki = await TrySearchMinecraftWikiAsync(message);
+            if (!string.IsNullOrWhiteSpace(wiki)) return wiki;
+
+            return "Pregúntame algo más específico de Minecraft (por ejemplo: cómo conseguir cuerno de cabra, elitros, tridente, tótem, crafteos, pociones, encantamientos, chunks o capas de minería).";
+        }
+
+        private static async Task<string> TrySearchMinecraftWikiAsync(string rawMessage)
+        {
+            try
+            {
+                string q = Normalize(rawMessage);
+                q = Regex.Replace(q, @"\b(como|consigo|conseguir|hacer|hago|craftear|crafteo|se|hace|un|una|el|la|los|las|de|del|en|para|sobre|que|es|son|dime|explicame|minecraft|mine)\b", " ");
+                q = Regex.Replace(q, @"[^a-z0-9 ]", " ");
+                q = Regex.Replace(q, @"\s+", " ").Trim();
+                if (q.Length < 2) return null;
+
+                string searchUrl = "https://es.minecraft.wiki/api.php?action=query&list=search&srsearch=" + Uri.EscapeDataString(q) + "&srlimit=1&format=json";
+                string sJson = await WikiHttp.GetStringAsync(searchUrl);
+                Dictionary<string, object> sRoot = J.D(WikiJson.DeserializeObject(sJson));
+                Dictionary<string, object> queryObj = J.C(sRoot, "query");
+                List<object> hits = J.A(queryObj != null && queryObj.ContainsKey("search") ? queryObj["search"] : null);
+                if (hits.Count == 0) return null;
+
+                string title = J.S(J.D(hits[0]), "title");
+                if (string.IsNullOrWhiteSpace(title)) return null;
+
+                string extractUrl = "https://es.minecraft.wiki/api.php?action=query&prop=extracts&exintro=1&explaintext=1&exchars=520&titles=" + Uri.EscapeDataString(title) + "&format=json";
+                string eJson = await WikiHttp.GetStringAsync(extractUrl);
+                Dictionary<string, object> eRoot = J.D(WikiJson.DeserializeObject(eJson));
+                Dictionary<string, object> pages = J.C(J.C(eRoot, "query"), "pages");
+                if (pages == null) return null;
+
+                foreach (KeyValuePair<string, object> kv in pages)
+                {
+                    string extract = J.S(J.D(kv.Value), "extract").Trim();
+                    if (extract.Length > 20)
+                    {
+                        return title + " (Minecraft Wiki):\n" + extract;
+                    }
+                }
+            }
+            catch { }
+            return null;
         }
 
         private static string Normalize(string s)

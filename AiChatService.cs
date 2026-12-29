@@ -155,13 +155,10 @@ namespace MiAmorApp
                 {
                     AddUniqueMemory(result.NewMemories, existingMemories, m);
                 }
-                result.ReplyText = BuildLocalReply(userMessage, existingMemories, result.NewMemories, upcomingEvents, notes, lolData);
+                result.ReplyText = await BuildLocalReplyAsync(userMessage, existingMemories, result.NewMemories, upcomingEvents, notes, lolData);
             }
 
-            if (!string.IsNullOrEmpty(result.ErrorNote))
-            {
-                result.ReplyText = result.ReplyText + "\n\n[" + result.ErrorNote + "]";
-            }
+            // Note: result.ErrorNote is NOT appended to ReplyText anymore; the UI displays it at most once per session in System Notifications so the chat stays clean!
             return result;
         }
 
@@ -774,7 +771,7 @@ namespace MiAmorApp
             targetNew.Add(candidate);
         }
 
-        private static string BuildLocalReply(string userMessage, List<MemoryFact> existingMemories, List<MemoryFact> justSaved, List<CalendarEvent> events, List<NoteItem> notes, LolPatchData lolData)
+        private static async Task<string> BuildLocalReplyAsync(string userMessage, List<MemoryFact> existingMemories, List<MemoryFact> justSaved, List<CalendarEvent> events, List<NoteItem> notes, LolPatchData lolData)
         {
             string lower = userMessage.ToLowerInvariant().Trim();
 
@@ -782,8 +779,8 @@ namespace MiAmorApp
             string lolAns = KnowledgeBase.TryAnswerLol(userMessage, lolData);
             if (lolAns != null) return lolAns;
 
-            // 2. Minecraft knowledge (crafting, chunks, mining, nether, villagers)
-            string mcAns = KnowledgeBase.TryAnswerMinecraft(userMessage);
+            // 2. Minecraft knowledge (local rich database + live es.minecraft.wiki lookup!)
+            string mcAns = await KnowledgeBase.TryAnswerMinecraftAsync(userMessage);
             if (mcAns != null) return mcAns;
 
             // 3. Saved memories confirmation
@@ -802,11 +799,10 @@ namespace MiAmorApp
             if (lower.Contains("que puedes hacer") || lower.Contains("qué puedes hacer") || lower.Contains("ayuda") || lower == "help")
             {
                 return "Puedo ayudarte con todo esto:\n" +
-                       "• League of Legends: pregúntame por el último parche, mejores campeones por línea o counters (ej: \"diana vs elise jg\", \"counter de yasuo\").\n" +
-                       "• Minecraft: crafteos (tolva, faro, observador, netherite...), dudas de chunks/slime chunks, capas de minería o portales del Nether.\n" +
+                       "• League of Legends: parche actual, mejores campeones por línea y counters (ej: \"diana vs elise jg\", \"counter de yasuo\").\n" +
+                       "• Minecraft: cómo conseguir ítems (cuerno de cabra, elitros, tridente, tótem...), crafteos, pociones, encantamientos, chunks y búsqueda en la Wiki de Minecraft.\n" +
                        "• Calendario: dime \"agrega evento mañana a las 19:00 estudiar\", \"mueve el evento ...\" o \"borra el evento ...\".\n" +
-                       "• Memoria: dime \"recuerda que ...\" y lo guardo en Datos importantes.\n" +
-                       "• Y si pones una API key de Gemini en Ajustes > Asistente IA, converso como IA completa sobre cualquier tema.";
+                       "• Memoria: dime \"recuerda que ...\" y lo guardo en Datos importantes.";
             }
 
             // 5. Memories recall
@@ -861,7 +857,7 @@ namespace MiAmorApp
             // 8. Greetings (including "ola", "hola", "buenas", "holi", "hey")
             if (Regex.IsMatch(lower, @"^(h?ola+|holi+|buenos|buenas|hey+|hi+|que tal|qué tal)\b"))
             {
-                return "¡" + DailyMessages.GetTimeGreeting() + "! ¿En qué te ayudo hoy? Puedes preguntarme de LoL (parche/counters), Minecraft (crafteos/chunks), mover tu calendario o contarme algo para recordar.";
+                return "¡" + DailyMessages.GetTimeGreeting() + "! ¿En qué te ayudo hoy? Pregúntame de Minecraft, LoL, tu calendario o cuéntame algo importante.";
             }
 
             if (lower.Contains("te amo") || lower.Contains("amor") || lower.Contains("bonito") || lower.Contains("cielito"))
@@ -869,7 +865,7 @@ namespace MiAmorApp
                 return "Aww qué lindo ♥ " + DailyMessages.GetTodayMessage(0);
             }
 
-            return "Pregúntame sobre LoL (ej: \"diana vs elise jg\", \"mejores junglas\"), Minecraft (ej: \"crafteo de la tolva\", \"cómo funcionan los slime chunks\"), pídeme crear/mover eventos del calendario, o conecta tu API key en Ajustes > Asistente IA para conversar libremente sobre cualquier tema.";
+            return "Entendido ♥ Si quieres, pregúntame sobre Minecraft (ítems, crafteos, chunks, pociones), LoL (parche o counters), tu calendario o dime \"recuerda que...\" para guardar un dato importante.";
         }
     }
 }

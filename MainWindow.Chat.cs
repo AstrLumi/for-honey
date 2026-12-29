@@ -17,7 +17,12 @@ namespace MiAmorApp
         private TextBox _chatInput;
         private Button _chatSend;
         private StackPanel _memPanel;
+        private Border _sysNotifBox;
+        private TextBlock _sysNotifText;
         private bool _chatBusy = false;
+        private bool _apiNoticeDismissedThisSession = false;
+        private bool _apiErrorShownThisSession = false;
+        private string _pendingSystemNotice = null;
 
         private bool AiReady()
         {
@@ -39,15 +44,37 @@ namespace MiAmorApp
             Border chat = UiHelpers.Tile(new Thickness(16), 16);
             DockPanel cd = new DockPanel();
 
-            // Barra de chats activos
+            // Barra de chats activos (+ Nuevo chat y Eliminar chat aquí mismo)
             DockPanel chatBar = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-            Button newChatQuick = UiHelpers.BtnIcon("\uE710", "Nuevo chat", "subtle", delegate
+            StackPanel barActs = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            Button newChatQuick = UiHelpers.BtnIcon("\uE710", "Nuevo", "subtle", delegate
             {
                 CreateNewChatSession(null);
                 ShowPage("chat");
             });
-            DockPanel.SetDock(newChatQuick, Dock.Right);
-            chatBar.Children.Add(newChatQuick);
+            newChatQuick.Margin = new Thickness(0, 0, 6, 0);
+            barActs.Children.Add(newChatQuick);
+
+            Button delChatQuick = UiHelpers.IconOnly("\uE74D", "Eliminar este chat (no borra tus datos importantes)", delegate
+            {
+                ChatSession cur = EnsureActiveChat();
+                if (cur.Messages.Count > 1)
+                {
+                    MessageBoxResult r = MessageBox.Show(
+                        this,
+                        "¿Eliminar el chat \"" + cur.Title + "\"?\n(Tus datos importantes guardados NO se borran.)",
+                        "Eliminar chat — For honey",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Question);
+                    if (r != MessageBoxResult.Yes) return;
+                }
+                DeleteChatSession(cur);
+                ShowPage("chat");
+            });
+            barActs.Children.Add(delChatQuick);
+
+            DockPanel.SetDock(barActs, Dock.Right);
+            chatBar.Children.Add(barActs);
 
             string[] ids = _chatSessions.Select(s => s.Id).ToArray();
             string[] names = _chatSessions.Select(s => string.IsNullOrWhiteSpace(s.Title) ? "Chat" : s.Title).ToArray();
@@ -63,8 +90,6 @@ namespace MiAmorApp
             chatBar.Children.Add(sessionChips);
             DockPanel.SetDock(chatBar, Dock.Top);
             cd.Children.Add(chatBar);
-
-            if (!AiReady()) cd.Children.Add(BuildAiBanner());
 
             Grid inputRow = new Grid { Margin = new Thickness(0, 10, 0, 0) };
             inputRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -93,7 +118,15 @@ namespace MiAmorApp
             Grid.SetColumn(chat, 0);
             root.Children.Add(chat);
 
-            // ----- Memoria -----
+            // ----- Panel derecho: Notificaciones del sistema (1 vez por sesión) + Datos importantes -----
+            Grid rightCol = new Grid();
+            rightCol.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            rightCol.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            _sysNotifBox = BuildSystemNotificationsBox();
+            Grid.SetRow(_sysNotifBox, 0);
+            rightCol.Children.Add(_sysNotifBox);
+
             Border mem = UiHelpers.Tile(new Thickness(14), 16);
             DockPanel md = new DockPanel();
             StackPanel mh = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
@@ -135,64 +168,79 @@ namespace MiAmorApp
             md.Children.Add(ms);
 
             mem.Child = md;
-            Grid.SetColumn(mem, 2);
-            root.Children.Add(mem);
+            Grid.SetRow(mem, 1);
+            rightCol.Children.Add(mem);
+
+            Grid.SetColumn(rightCol, 2);
+            root.Children.Add(rightCol);
 
             RenderChat();
             RenderMemories();
+            RefreshSystemNoticeBox();
             return root;
         }
 
-        private FrameworkElement BuildAiBanner()
+        private Border BuildSystemNotificationsBox()
         {
-            Border b = UiHelpers.Surface(new Thickness(14), 12);
-            b.Margin = new Thickness(0, 0, 0, 12);
+            Border b = UiHelpers.Tile(new Thickness(12), 14);
+            b.Margin = new Thickness(0, 0, 0, 10);
             b.BorderBrush = UiHelpers.HexA(UiHelpers.AccentC, 120);
-            b.BorderThickness = new Thickness(1);
+            b.Visibility = Visibility.Collapsed;
+
             StackPanel sp = new StackPanel();
-            sp.Children.Add(UiHelpers.Label("Conectar IA completa (opcional — el chatbot ya sabe de LoL, Minecraft y Calendario)", 13.5, UiHelpers.TextC, FontWeights.SemiBold));
-            TextBlock t = UiHelpers.Label("Pega tu API key gratuita de Google AI Studio (empieza con AIza...) para conversar sobre cualquier tema.", 12, UiHelpers.SubC, FontWeights.Normal);
-            t.Margin = new Thickness(0, 2, 0, 10);
-            sp.Children.Add(t);
-
-            Grid row = new Grid();
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            PasswordBox key = UiHelpers.SecretInput(_settings.AiApiKey);
-            key.ToolTip = "Pega tu API key de Gemini (AIza...) — se guarda cifrada con DPAPI";
-            Grid.SetColumn(key, 0);
-            row.Children.Add(key);
-            Button get = UiHelpers.BtnIcon("\uE8A7", "Obtener key", "subtle", delegate { UiHelpers.OpenUrl("https://aistudio.google.com/apikey"); });
-            Grid.SetColumn(get, 2);
-            row.Children.Add(get);
-
-            TextBlock status = UiHelpers.Label("", 11.5, UiHelpers.DangerC, FontWeights.Normal);
-            status.Margin = new Thickness(0, 6, 0, 0);
-
-            Button save = UiHelpers.Btn("Guardar", "primary", delegate
+            DockPanel head = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+            Button closeBtn = UiHelpers.IconOnly("\uE711", "Cerrar aviso por esta sesión", delegate
             {
-                string clean = AiChatService.CleanApiKey(key.Password);
-                if (clean.Length < 8)
-                {
-                    status.Text = "Pega una API key válida (por ejemplo AIzaSy...).";
-                    return;
-                }
-                _settings.AiProvider = "gemini";
-                _settings.AiApiKey = clean;
-                _settings.AiModel = "gemini-2.5-flash";
-                StorageService.SaveSettings(_settings);
-                ShowPage("chat");
+                _apiNoticeDismissedThisSession = true;
+                _pendingSystemNotice = null;
+                if (_sysNotifBox != null) _sysNotifBox.Visibility = Visibility.Collapsed;
             });
-            Grid.SetColumn(save, 4);
-            row.Children.Add(save);
-            sp.Children.Add(row);
-            sp.Children.Add(status);
+            closeBtn.Padding = new Thickness(4, 2, 4, 2);
+            DockPanel.SetDock(closeBtn, Dock.Right);
+            head.Children.Add(closeBtn);
+
+            StackPanel titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            titleRow.Children.Add(UiHelpers.Icon("\uEA8F", 12.5, UiHelpers.AccentC));
+            TextBlock tl = UiHelpers.Label("Notificaciones del sistema", 12, UiHelpers.TextC, FontWeights.SemiBold);
+            tl.Margin = new Thickness(6, 0, 0, 0);
+            titleRow.Children.Add(tl);
+            head.Children.Add(titleRow);
+            sp.Children.Add(head);
+
+            _sysNotifText = UiHelpers.Label("", 11.5, UiHelpers.SubC, FontWeights.Normal);
+            sp.Children.Add(_sysNotifText);
+
+            Button goSettings = UiHelpers.Btn("Configurar API en Ajustes", "subtle", delegate { ShowPage("settings"); });
+            goSettings.HorizontalAlignment = HorizontalAlignment.Left;
+            goSettings.Margin = new Thickness(0, 8, 0, 0);
+            goSettings.Padding = new Thickness(10, 4, 10, 4);
+            sp.Children.Add(goSettings);
+
             b.Child = sp;
-            DockPanel.SetDock(b, Dock.Top);
             return b;
+        }
+
+        private void RefreshSystemNoticeBox()
+        {
+            if (_sysNotifBox == null || _sysNotifText == null) return;
+            if (_apiNoticeDismissedThisSession)
+            {
+                _sysNotifBox.Visibility = Visibility.Collapsed;
+                return;
+            }
+            if (!string.IsNullOrWhiteSpace(_pendingSystemNotice))
+            {
+                _sysNotifText.Text = _pendingSystemNotice;
+                _sysNotifBox.Visibility = Visibility.Visible;
+                return;
+            }
+            if (!AiReady())
+            {
+                _sysNotifText.Text = "Usando chatbot integrado (Minecraft, LoL y Calendario). Si quieres IA general, conecta una API key gratuita de Gemini (AIza...) en Ajustes.";
+                _sysNotifBox.Visibility = Visibility.Visible;
+                return;
+            }
+            _sysNotifBox.Visibility = Visibility.Collapsed;
         }
 
         private async void SendChat()
@@ -212,6 +260,14 @@ namespace MiAmorApp
             _chatScroll.ScrollToEnd();
 
             AiReplyResult res = await AiChatService.SendMessageAsync(text, _settings, active.Messages, _memories, GetAllCombinedEvents(), _notes, _lolData);
+
+            // Show API error at most ONCE per session inside System Notifications (never spamming inside chat bubbles!)
+            if (!string.IsNullOrWhiteSpace(res.ErrorNote) && !_apiErrorShownThisSession && !_apiNoticeDismissedThisSession)
+            {
+                _apiErrorShownThisSession = true;
+                _pendingSystemNotice = "La API externa no respondió (" + res.ErrorNote + "). Se usó el asistente integrado.";
+                RefreshSystemNoticeBox();
+            }
 
             List<string> notices = new List<string>();
             if (res.NewMemories != null && res.NewMemories.Count > 0)

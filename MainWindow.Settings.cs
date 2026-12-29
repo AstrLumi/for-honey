@@ -343,6 +343,9 @@ namespace MiAmorApp
                 _settings.AiProvider = prov;
                 _settings.AiApiKey = AiChatService.CleanApiKey(akey.Password);
                 _settings.AiModel = amodel.Text.Trim();
+                _apiErrorShownThisSession = false;
+                _apiNoticeDismissedThisSession = false;
+                _pendingSystemNotice = null;
                 StorageService.SaveSettings(_settings);
                 if (prov == "local") { imsg.Foreground = UiHelpers.Hex(UiHelpers.SubC); imsg.Text = "Guardado. Se usará el chatbot integrado (LoL, Minecraft y Calendario)."; return; }
                 isave.IsEnabled = false;
@@ -557,12 +560,65 @@ namespace MiAmorApp
 
             // ===== Notificaciones y Sistema =====
             StackPanel sp = new StackPanel();
-            sp.Children.Add(Row("Notificaciones cariñosas (cada 2 a 5 horas)", "Envía un mensajito emergente aleatorio en la esquina de la pantalla.",
+            sp.Children.Add(Row("Notificaciones cariñosas (cada 2 a 5 horas)", "Activa o desactiva los mensajitos emergentes aleatorios en la esquina de la pantalla.",
                 UiHelpers.Toggle(_settings.NotificationsEnabled, delegate(bool v)
                 {
                     _settings.NotificationsEnabled = v;
                     StorageService.SaveSettings(_settings);
                 })));
+
+            sp.Children.Add(UiHelpers.Label("Mensajes emergentes (uno por línea — puedes editarlos, añadir o quitar):", 11.5, UiHelpers.SubC, FontWeights.Normal));
+            string[] currentCare = (_settings.CareMessages != null && _settings.CareMessages.Count > 0)
+                ? _settings.CareMessages.ToArray()
+                : CareNotifications.Messages;
+            TextBox careBox = UiHelpers.Input(string.Join(Environment.NewLine, currentCare));
+            careBox.AcceptsReturn = true;
+            careBox.TextWrapping = TextWrapping.Wrap;
+            careBox.VerticalContentAlignment = VerticalAlignment.Top;
+            careBox.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            careBox.Height = UiHelpers.FS(154);
+            careBox.Margin = new Thickness(0, 6, 0, 8);
+            sp.Children.Add(careBox);
+
+            TextBlock careMsgStatus = UiHelpers.Label("", 11.5, UiHelpers.SuccessC, FontWeights.Normal);
+            careMsgStatus.Margin = new Thickness(0, 0, 0, 10);
+
+            StackPanel careBtns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+            Button saveCareBtn = UiHelpers.Btn("Guardar mensajes", "primary", delegate
+            {
+                string[] lines = (careBox.Text ?? "").Split(new string[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries);
+                List<string> next = new List<string>();
+                foreach (string ln in lines)
+                {
+                    string trimmed = ln.Trim();
+                    if (trimmed.Length > 0) next.Add(trimmed);
+                }
+                if (next.Count == 0)
+                {
+                    careMsgStatus.Foreground = UiHelpers.Hex(UiHelpers.DangerC);
+                    careMsgStatus.Text = "Escribe al menos un mensaje antes de guardar.";
+                    return;
+                }
+                _settings.CareMessages = next;
+                StorageService.SaveSettings(_settings);
+                careMsgStatus.Foreground = UiHelpers.Hex(UiHelpers.SuccessC);
+                careMsgStatus.Text = "Mensajes guardados ♥ (" + next.Count + " disponibles)";
+            });
+            saveCareBtn.Margin = new Thickness(0, 0, 8, 0);
+            careBtns.Children.Add(saveCareBtn);
+
+            Button resetCareBtn = UiHelpers.Btn("Restaurar predeterminados", "subtle", delegate
+            {
+                _settings.CareMessages = new List<string>(CareNotifications.Messages);
+                careBox.Text = string.Join(Environment.NewLine, CareNotifications.Messages);
+                StorageService.SaveSettings(_settings);
+                careMsgStatus.Foreground = UiHelpers.Hex(UiHelpers.SuccessC);
+                careMsgStatus.Text = "Mensajes predeterminados restaurados ♥";
+            });
+            careBtns.Children.Add(resetCareBtn);
+            sp.Children.Add(careBtns);
+            sp.Children.Add(careMsgStatus);
+
             sp.Children.Add(Row("Abrir al iniciar Windows", "Se abre sola cada vez que el computador se reinicia.",
                 UiHelpers.Toggle(StorageService.IsAutoStartRegistered() || _settings.AutoStartEnabled, delegate(bool v)
                 {
