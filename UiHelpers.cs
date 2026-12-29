@@ -173,7 +173,38 @@ namespace MiAmorApp
         public static void OpenUrl(string url)
         {
             if (string.IsNullOrWhiteSpace(url)) return;
-            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+            Uri uri;
+            if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out uri)) return;
+            if (!uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) &&
+                !uri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+            try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); } catch { }
+        }
+
+        public static void OpenLocalFolder(string folderPath)
+        {
+            if (string.IsNullOrWhiteSpace(folderPath) || folderPath.StartsWith("\\\\")) return;
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo("explorer.exe", "\"" + folderPath + "\"");
+                psi.UseShellExecute = false;
+                Process.Start(psi);
+            }
+            catch { }
+        }
+
+        public static void OpenLocalTextFile(string filePath)
+        {
+            if (string.IsNullOrWhiteSpace(filePath) || filePath.StartsWith("\\\\")) return;
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo("notepad.exe", "\"" + filePath + "\"");
+                psi.UseShellExecute = false;
+                Process.Start(psi);
+            }
+            catch { }
         }
 
         // ---------- Elementos básicos ----------
@@ -286,6 +317,14 @@ namespace MiAmorApp
             t.Style = (Style)Res["Input"];
             t.Text = text ?? "";
             return t;
+        }
+
+        public static PasswordBox SecretInput(string initial)
+        {
+            PasswordBox p = new PasswordBox();
+            p.Style = (Style)Res["SecretInput"];
+            p.Password = initial ?? "";
+            return p;
         }
 
         public static FrameworkElement Toggle(bool on, Action<bool> changed)
@@ -423,6 +462,22 @@ namespace MiAmorApp
                 + "<Setter Property='Padding' Value='10,7'/>"
                 + "<Setter Property='FontSize' Value='" + F(13) + "'/>"
                 + "<Setter Property='Template'><Setter.Value><ControlTemplate TargetType='TextBox'>"
+                + "<Border x:Name='bd' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='10'>"
+                + "<ScrollViewer x:Name='PART_ContentHost' Margin='{TemplateBinding Padding}'/>"
+                + "</Border>"
+                + "<ControlTemplate.Triggers><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='bd' Property='BorderBrush' Value='" + AccentC + "'/></Trigger></ControlTemplate.Triggers>"
+                + "</ControlTemplate></Setter.Value></Setter></Style>");
+
+            sb.Append("<Style x:Key='SecretInput' TargetType='PasswordBox'>"
+                + "<Setter Property='Background' Value='" + inputBg + "'/>"
+                + "<Setter Property='Foreground' Value='" + TextC + "'/>"
+                + "<Setter Property='CaretBrush' Value='" + AccentC + "'/>"
+                + "<Setter Property='SelectionBrush' Value='" + PrimaryHex + "'/>"
+                + "<Setter Property='BorderBrush' Value='" + inputBd + "'/>"
+                + "<Setter Property='BorderThickness' Value='1'/>"
+                + "<Setter Property='Padding' Value='10,7'/>"
+                + "<Setter Property='FontSize' Value='" + F(13) + "'/>"
+                + "<Setter Property='Template'><Setter.Value><ControlTemplate TargetType='PasswordBox'>"
                 + "<Border x:Name='bd' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='10'>"
                 + "<ScrollViewer x:Name='PART_ContentHost' Margin='{TemplateBinding Padding}'/>"
                 + "</Border>"

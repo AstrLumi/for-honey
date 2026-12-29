@@ -102,7 +102,7 @@ namespace MiAmorApp
 
             DockPanel rh = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
             StackPanel rb = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            rb.Children.Add(UiHelpers.IconOnly("\uE72C", "Sincronizar calendarios", delegate { RefreshGoogleAsync(true); RefreshIcsAsync(true); }));
+            rb.Children.Add(UiHelpers.IconOnly("\uE72C", "Sincronizar calendarios", async delegate { await RefreshGoogleAsync(true); await RefreshIcsAsync(true); }));
             Button add = UiHelpers.BtnIcon("\uE710", "Evento", "primary", delegate { ShowEventForm(null); });
             add.Margin = new Thickness(6, 0, 0, 0);
             rb.Children.Add(add);
@@ -135,15 +135,15 @@ namespace MiAmorApp
             RenderMonth();
             RenderDay();
             RenderGoogleBox();
-            if (GoogleService.IsSignedIn(_settings) && _googleEvents.Count == 0) RefreshGoogleAsync(false);
+            if (GoogleService.IsSignedIn(_settings) && _googleEvents.Count == 0) { var _ = RefreshGoogleAsync(false); }
             return root;
         }
 
-        private void ChangeMonth(int delta)
+        private async void ChangeMonth(int delta)
         {
             _calMonth = _calMonth.AddMonths(delta);
             RenderMonth();
-            if (GoogleService.IsSignedIn(_settings)) RefreshGoogleAsync(false);
+            if (GoogleService.IsSignedIn(_settings)) await RefreshGoogleAsync(false);
         }
 
         private void RenderMonth()
@@ -198,14 +198,14 @@ namespace MiAmorApp
                 sp.Children.Add(dot);
                 cell.Child = sp;
 
-                cell.MouseLeftButtonUp += delegate
+                cell.MouseLeftButtonUp += async delegate
                 {
                     bool monthChanged = d.Month != _calMonth.Month;
                     _calSelected = d;
                     if (monthChanged)
                     {
                         _calMonth = new DateTime(d.Year, d.Month, 1);
-                        if (GoogleService.IsSignedIn(_settings)) RefreshGoogleAsync(false);
+                        if (GoogleService.IsSignedIn(_settings)) await RefreshGoogleAsync(false);
                     }
                     _eventFormHost.Children.Clear();
                     RenderMonth();
@@ -294,7 +294,7 @@ namespace MiAmorApp
                 string mail = string.IsNullOrEmpty(_settings.GoogleEmail) ? "Cuenta de Google" : _settings.GoogleEmail;
                 _googleBox.Children.Add(UiHelpers.Label(mail, 12, UiHelpers.SubC, FontWeights.Normal));
                 StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
-                Button sync = UiHelpers.BtnIcon("\uE72C", "Sincronizar", "subtle", delegate { RefreshGoogleAsync(true); });
+                Button sync = UiHelpers.BtnIcon("\uE72C", "Sincronizar", "subtle", async delegate { await RefreshGoogleAsync(true); });
                 sync.Margin = new Thickness(0, 0, 6, 0);
                 row.Children.Add(sync);
                 row.Children.Add(UiHelpers.Btn("Cerrar sesión", "ghost", delegate

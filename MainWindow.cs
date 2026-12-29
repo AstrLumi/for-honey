@@ -160,9 +160,21 @@ namespace MiAmorApp
             }
 
             bool hasNew = _pendingUpdate != null && _pendingUpdate.Available;
+            string shaShort = (_pendingUpdate != null && !string.IsNullOrEmpty(_pendingUpdate.ExpectedSha256) && _pendingUpdate.ExpectedSha256.Length >= 12)
+                ? " · SHA-256: " + _pendingUpdate.ExpectedSha256.Substring(0, 12) + "…"
+                : "";
             string sub = hasNew
-                ? "Nueva versión v" + _pendingUpdate.LatestVersion + " disponible"
-                : "Ya tienes v" + UpdateService.CurrentVersion + " · ¿Reinstalar última versión y reiniciar?";
+                ? "Nueva versión v" + _pendingUpdate.LatestVersion + " (" + UpdateService.NormalizeRepo(repo) + ")" + shaShort
+                : "Ya tienes la versión más reciente (v" + UpdateService.CurrentVersion + ").";
+
+            if (!hasNew)
+            {
+                string extra = (_pendingUpdate != null && !string.IsNullOrEmpty(_pendingUpdate.ErrorMessage))
+                    ? "\n\nDetalle: " + _pendingUpdate.ErrorMessage
+                    : "";
+                MessageBox.Show(this, sub + extra, "For honey — Actualizaciones", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
 
             UpdateConfirmDialog dlg = new UpdateConfirmDialog(this, sub);
             dlg.ShowDialog();
@@ -173,22 +185,7 @@ namespace MiAmorApp
 
             try
             {
-                UpdateInfo target = _pendingUpdate;
-                if (target == null || string.IsNullOrWhiteSpace(target.DownloadUrl))
-                {
-                    target = await UpdateService.CheckForUpdateAsync(repo);
-                }
-                if (target == null || string.IsNullOrWhiteSpace(target.DownloadUrl))
-                {
-                    target = new UpdateInfo
-                    {
-                        Available = true,
-                        LatestVersion = UpdateService.CurrentVersion,
-                        DownloadUrl = "https://github.com/" + UpdateService.NormalizeRepo(repo) + "/raw/main/ForHoney.exe"
-                    };
-                }
-
-                string err = await UpdateService.DownloadAndPrepareRestartAsync(target);
+                string err = await UpdateService.DownloadAndPrepareRestartAsync(_pendingUpdate);
                 if (!string.IsNullOrEmpty(err))
                 {
                     loader.Close();

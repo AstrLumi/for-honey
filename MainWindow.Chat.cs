@@ -161,8 +161,8 @@ namespace MiAmorApp
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            TextBox key = UiHelpers.Input(_settings.AiApiKey);
-            key.ToolTip = "Pega tu API key de Gemini (AIza...)";
+            PasswordBox key = UiHelpers.SecretInput(_settings.AiApiKey);
+            key.ToolTip = "Pega tu API key de Gemini (AIza...) — se guarda cifrada con DPAPI";
             Grid.SetColumn(key, 0);
             row.Children.Add(key);
             Button get = UiHelpers.BtnIcon("\uE8A7", "Obtener key", "subtle", delegate { UiHelpers.OpenUrl("https://aistudio.google.com/apikey"); });
@@ -174,7 +174,7 @@ namespace MiAmorApp
 
             Button save = UiHelpers.Btn("Guardar", "primary", delegate
             {
-                string clean = AiChatService.CleanApiKey(key.Text);
+                string clean = AiChatService.CleanApiKey(key.Password);
                 if (clean.Length < 8)
                 {
                     status.Text = "Pega una API key válida (por ejemplo AIzaSy...).";
@@ -231,6 +231,21 @@ namespace MiAmorApp
             {
                 foreach (CalendarAction act in res.CalendarActions)
                 {
+                    if (res.UsedExternalAi)
+                    {
+                        string summary = DescribeCalendarAction(act);
+                        MessageBoxResult confirm = MessageBox.Show(
+                            this,
+                            "El asistente IA quiere modificar tu calendario:\n\n" + summary + "\n\n¿Deseas autorizar este cambio?",
+                            "Confirmar acción en Calendario — For honey",
+                            MessageBoxButton.YesNo,
+                            MessageBoxImage.Question);
+                        if (confirm != MessageBoxResult.Yes)
+                        {
+                            notices.Add("Acción de calendario cancelada por ti.");
+                            continue;
+                        }
+                    }
                     string calNote = await ExecuteCalendarActionFromChatAsync(act);
                     if (!string.IsNullOrEmpty(calNote)) notices.Add(calNote);
                 }
@@ -367,16 +382,29 @@ namespace MiAmorApp
             return null;
         }
 
+        private string DescribeCalendarAction(CalendarAction act)
+        {
+            if (act == null) return "";
+            if (act.Action == "add")
+                return "CREAR evento: \"" + act.Title + "\"\nFecha: " + act.DateIso + (string.IsNullOrWhiteSpace(act.StartTime) ? " (todo el día)" : " a las " + act.StartTime);
+            if (act.Action == "edit")
+                return "EDITAR evento: \"" + act.TargetTitle + "\" → \"" + act.Title + "\"\nNueva fecha: " + act.DateIso + " " + act.StartTime;
+            if (act.Action == "delete")
+                return "ELIMINAR evento: \"" + act.TargetTitle + "\"";
+            return act.Action;
+        }
+
         private CalendarEvent FindEventByTitle(string query)
         {
             if (string.IsNullOrWhiteSpace(query)) return null;
             string q = query.Trim().ToLowerInvariant();
+            if (q.Length < 3) return null;
             List<CalendarEvent> editable = new List<CalendarEvent>();
             editable.AddRange(_googleEvents);
             editable.AddRange(_localEvents);
             CalendarEvent exact = editable.FirstOrDefault(e => (e.Title ?? "").Trim().ToLowerInvariant() == q);
             if (exact != null) return exact;
-            return editable.FirstOrDefault(e => (e.Title ?? "").ToLowerInvariant().Contains(q) || q.Contains((e.Title ?? "").ToLowerInvariant()));
+            return editable.FirstOrDefault(e => (e.Title ?? "").Trim().ToLowerInvariant().StartsWith(q));
         }
 
         private void AddBubble(string content, bool isUser, string notice, bool dim)

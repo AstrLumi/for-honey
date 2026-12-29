@@ -192,15 +192,19 @@ namespace MiAmorApp
         public static void RenderStrokesOnCanvas(Canvas canvas, List<NoteItStroke> strokes, double scaleX, double scaleY, string cardBgHex)
         {
             if (canvas == null || strokes == null) return;
-            string eraseHex = string.IsNullOrWhiteSpace(cardBgHex) ? "#22222A" : cardBgHex;
-            foreach (NoteItStroke st in strokes)
+            string eraseHex = NoteItService.IsSafeHexColor(cardBgHex) ? cardBgHex : "#22222A";
+            int limitS = Math.Min(NoteItService.MaxStrokes, strokes.Count);
+            for (int sIdx = 0; sIdx < limitS; sIdx++)
             {
+                NoteItStroke st = strokes[sIdx];
                 if (st == null || st.p == null || st.p.Count < 2) continue;
-                string colHex = (st.c == "ERASE") ? eraseHex : (string.IsNullOrWhiteSpace(st.c) ? "#F472B6" : st.c);
+                string colHex = (st.c == "ERASE") ? eraseHex : (NoteItService.IsSafeHexColor(st.c) ? st.c : "#F472B6");
                 SolidColorBrush brush = UiHelpers.Hex(colHex);
-                double thickness = Math.Max(1.5, (st.w > 0 ? st.w : 3.0) * scaleX);
+                double clampedW = Math.Max(1.0, Math.Min(20.0, st.w > 0 ? st.w : 3.0));
+                double thickness = Math.Max(1.5, clampedW * scaleX);
+                int maxPts = Math.Min(NoteItService.MaxPointsPerStroke * 2, st.p.Count);
 
-                if (st.p.Count == 2)
+                if (maxPts == 2)
                 {
                     Ellipse dot = new Ellipse
                     {
@@ -223,7 +227,7 @@ namespace MiAmorApp
                     StrokeLineJoin = PenLineJoin.Round
                 };
                 PointCollection pts = new PointCollection();
-                for (int i = 0; i + 1 < st.p.Count; i += 2)
+                for (int i = 0; i + 1 < maxPts; i += 2)
                 {
                     pts.Add(new Point(st.p[i] * scaleX, st.p[i + 1] * scaleY));
                 }

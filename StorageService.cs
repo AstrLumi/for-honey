@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
@@ -17,6 +18,9 @@ namespace MiAmorApp
         private static readonly string ImageCacheFolder = Path.Combine(AppFolder, "img_cache");
         private const string RunRegistryKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string AppRegistryName = "ForHoney";
+        private const string DpapiPrefix = "dpapi:";
+        private static readonly byte[] DpapiEntropy = Encoding.UTF8.GetBytes("ForHoney-DPAPI-v1");
+        private static readonly object IoLock = new object();
 
         private static readonly JavaScriptSerializer Serializer = new JavaScriptSerializer
         {
@@ -43,101 +47,133 @@ namespace MiAmorApp
 
         private static void EnsureFolders()
         {
-            if (!Directory.Exists(AppFolder))
+            if (!Directory.Exists(AppFolder)) Directory.CreateDirectory(AppFolder);
+            if (!Directory.Exists(ImageCacheFolder)) Directory.CreateDirectory(ImageCacheFolder);
+        }
+
+        public static string ProtectSecret(string plain)
+        {
+            if (string.IsNullOrEmpty(plain)) return "";
+            if (plain.StartsWith(DpapiPrefix, StringComparison.Ordinal)) return plain;
+            try
             {
-                Directory.CreateDirectory(AppFolder);
+                byte[] raw = Encoding.UTF8.GetBytes(plain);
+                byte[] enc = ProtectedData.Protect(raw, DpapiEntropy, DataProtectionScope.CurrentUser);
+                return DpapiPrefix + Convert.ToBase64String(enc);
             }
-            if (!Directory.Exists(ImageCacheFolder))
+            catch
             {
-                Directory.CreateDirectory(ImageCacheFolder);
+                return plain;
+            }
+        }
+
+        public static string UnprotectSecret(string stored)
+        {
+            if (string.IsNullOrEmpty(stored)) return "";
+            if (!stored.StartsWith(DpapiPrefix, StringComparison.Ordinal)) return stored;
+            try
+            {
+                byte[] enc = Convert.FromBase64String(stored.Substring(DpapiPrefix.Length));
+                byte[] raw = ProtectedData.Unprotect(enc, DpapiEntropy, DataProtectionScope.CurrentUser);
+                return Encoding.UTF8.GetString(raw);
+            }
+            catch
+            {
+                return "";
             }
         }
 
         private static T LoadJson<T>(string fileName, T fallback)
         {
-            try
+            lock (IoLock)
             {
-                EnsureFolders();
-                string path = Path.Combine(AppFolder, fileName);
-                if (!File.Exists(path))
+                try
+                {
+                    EnsureFolders();
+                    string path = Path.Combine(AppFolder, fileName);
+                    if (!File.Exists(path)) return fallback;
+                    string json = File.ReadAllText(path, Encoding.UTF8);
+                    if (string.IsNullOrWhiteSpace(json)) return fallback;
+                    T result = Serializer.Deserialize<T>(json);
+                    return result != null ? result : fallback;
+                }
+                catch
                 {
                     return fallback;
                 }
-                string json = File.ReadAllText(path, Encoding.UTF8);
-                if (string.IsNullOrWhiteSpace(json))
-                {
-                    return fallback;
-                }
-                T result = Serializer.Deserialize<T>(json);
-                return result != null ? result : fallback;
-            }
-            catch
-            {
-                return fallback;
             }
         }
 
         private static void SaveJson<T>(string fileName, T data)
         {
-            try
+            lock (IoLock)
             {
-                EnsureFolders();
-                string path = Path.Combine(AppFolder, fileName);
-                string json = Serializer.Serialize(data);
-                File.WriteAllText(path, json, Encoding.UTF8);
+                try
+                {
+                    EnsureFolders();
+                    string path = Path.Combine(AppFolder, fileName);
+                    string tmp = path + ".tmp";
+                    string json = Serializer.Serialize(data);
+                    File.WriteAllText(tmp, json, Encoding.UTF8);
+                    if (File.Exists(path)) File.Delete(path);
+                    File.Move(tmp, path);
+                }
+                catch { }
             }
-            catch
-            {
-                // Ignore transient IO failures cleanly
-            }
+        }
+
+        private static bool NeedsMigrationToDpapi(string val)
+        {
+            return !string.IsNullOrEmpty(val) && !val.StartsWith(DpapiPrefix, StringComparison.Ordinal);
         }
 
         public static AppSettings LoadSettings()
         {
             AppSettings settings = LoadJson<AppSettings>("settings.json", new AppSettings());
-            if (settings.CalendarSources == null)
+            if (settings.CalendarSources == null) settings.CalendarSources = new List<CalendarSource>();
+
+            bool migrateSecrets =
+                NeedsMigrationToDpapi(settings.GoogleRefreshToken) ||
+                NeedsMigrationToDpapi(settings.GoogleClientSecret) ||
+                NeedsMigrationToDpapi(settings.NotionToken) ||
+                NeedsMigrationToDpapi(settings.AiApiKey) ||
+                NeedsMigrationToDpapi(settings.NoteItCode);
+
+            // Decrypt DPAPI secrets into memory
+            settings.GoogleRefreshToken = UnprotectSecret(settings.GoogleRefreshToken);
+            settings.GoogleClientSecret = UnprotectSecret(settings.GoogleClientSecret);
+            settings.NotionToken = UnprotectSecret(settings.NotionToken);
+            settings.AiApiKey = UnprotectSecret(settings.AiApiKey);
+            settings.NoteItCode = UnprotectSecret(settings.NoteItCode);
+            foreach (CalendarSource src in settings.CalendarSources)
             {
-                settings.CalendarSources = new List<CalendarSource>();
+                if (src != null)
+                {
+                    if (NeedsMigrationToDpapi(src.IcsUrl)) migrateSecrets = true;
+                    src.IcsUrl = UnprotectSecret(src.IcsUrl);
+                }
             }
-            if (settings.TransparencyOpacity < 0.10 || settings.TransparencyOpacity > 0.98)
-            {
-                settings.TransparencyOpacity = 0.55;
-            }
-            if (settings.FontScale < 0.7 || settings.FontScale > 1.6)
-            {
-                settings.FontScale = 1.0;
-            }
-            if (string.IsNullOrWhiteSpace(settings.AiProvider))
-            {
-                settings.AiProvider = "local";
-            }
-            if (string.IsNullOrWhiteSpace(settings.AiModel) || settings.AiModel == "gemini-flash-latest")
-            {
-                settings.AiModel = "gemini-2.5-flash";
-            }
-            if (string.IsNullOrWhiteSpace(settings.OllamaEndpoint))
-            {
-                settings.OllamaEndpoint = "http://localhost:11434/api/chat";
-            }
+
+            if (settings.TransparencyOpacity < 0.10 || settings.TransparencyOpacity > 0.98) settings.TransparencyOpacity = 0.55;
+            if (settings.FontScale < 0.7 || settings.FontScale > 1.6) settings.FontScale = 1.0;
+            if (string.IsNullOrWhiteSpace(settings.AiProvider)) settings.AiProvider = "local";
+            if (string.IsNullOrWhiteSpace(settings.AiModel) || settings.AiModel == "gemini-flash-latest") settings.AiModel = "gemini-2.5-flash";
+            if (string.IsNullOrWhiteSpace(settings.OllamaEndpoint)) settings.OllamaEndpoint = "http://localhost:11434/api/chat";
             if (string.IsNullOrWhiteSpace(settings.ThemeMode) ||
                 (settings.ThemeMode != "dark" && settings.ThemeMode != "light" && settings.ThemeMode != "purple"))
             {
                 settings.ThemeMode = "dark";
             }
-            if (string.IsNullOrWhiteSpace(settings.UpdateRepo))
+            if (string.IsNullOrWhiteSpace(settings.UpdateRepo)) settings.UpdateRepo = UpdateService.DefaultRepo;
+
+            // Upgrade weak legacy HONEY-XXXX (4-digit) codes or empty codes to cryptographically strong 128-bit equivalent codes
+            if (string.IsNullOrWhiteSpace(settings.NoteItCode) || NoteItService.IsWeakLegacyCode(settings.NoteItCode))
             {
-                settings.UpdateRepo = "AstrLumi/for-honey";
+                settings.NoteItCode = NoteItService.GenerateSecureCode();
+                migrateSecrets = true;
             }
-            if (string.IsNullOrWhiteSpace(settings.NoteItCode))
-            {
-                Random r = new Random();
-                settings.NoteItCode = "HONEY-" + r.Next(1000, 9999);
-                SaveSettings(settings);
-            }
-            if (string.IsNullOrWhiteSpace(settings.NoteItSenderName))
-            {
-                settings.NoteItSenderName = "Amor";
-            }
+            if (string.IsNullOrWhiteSpace(settings.NoteItSenderName)) settings.NoteItSenderName = "Amor";
+
             if (string.IsNullOrWhiteSpace(settings.PetType) ||
                 (settings.PetType != "seal" && settings.PetType != "cow" && settings.PetType != "cat"))
             {
@@ -149,13 +185,75 @@ namespace MiAmorApp
             if (string.IsNullOrWhiteSpace(settings.PetBubbleCalendar)) settings.PetBubbleCalendar = "hoy tienes un evento -3-";
             if (string.IsNullOrWhiteSpace(settings.PetBubbleAiReply)) settings.PetBubbleAiReply = "¡La IA te respondió! ✨";
             if (string.IsNullOrWhiteSpace(settings.PetBubbleLolPatch)) settings.PetBubbleLolPatch = "¡Salió nuevo parche del LoL! ⚔️";
+
             EnvLoader.ApplyToSettings(settings);
+            if (migrateSecrets) SaveSettings(settings);
             return settings;
         }
 
         public static void SaveSettings(AppSettings settings)
         {
-            SaveJson("settings.json", settings);
+            if (settings == null) return;
+            // Clone with DPAPI-protected secrets so disk never holds plaintext tokens/keys!
+            AppSettings disk = new AppSettings
+            {
+                ThemeMode = settings.ThemeMode,
+                UseTransparentMode = settings.UseTransparentMode,
+                TransparencyOpacity = settings.TransparencyOpacity,
+                UseWindowsBlur = settings.UseWindowsBlur,
+                AlwaysOnTop = settings.AlwaysOnTop,
+                AutoStartEnabled = settings.AutoStartEnabled,
+                AiProvider = settings.AiProvider,
+                AiApiKey = ProtectSecret(settings.AiApiKey),
+                AiModel = settings.AiModel,
+                OllamaEndpoint = settings.OllamaEndpoint,
+                FontScale = settings.FontScale,
+                SidebarHidden = settings.SidebarHidden,
+                GoogleClientId = settings.GoogleClientId,
+                GoogleClientSecret = ProtectSecret(settings.GoogleClientSecret),
+                GoogleRedirectUri = settings.GoogleRedirectUri,
+                GoogleScopes = settings.GoogleScopes,
+                GoogleRefreshToken = ProtectSecret(settings.GoogleRefreshToken),
+                GoogleEmail = settings.GoogleEmail,
+                NotionToken = ProtectSecret(settings.NotionToken),
+                NotionDatabaseId = settings.NotionDatabaseId,
+                NotionDatabaseName = settings.NotionDatabaseName,
+                NotificationsEnabled = settings.NotificationsEnabled,
+                UpdateRepo = settings.UpdateRepo,
+                NoteItCode = ProtectSecret(settings.NoteItCode),
+                NoteItSenderName = settings.NoteItSenderName,
+                NoteItWidgetPinned = settings.NoteItWidgetPinned,
+                PetEnabled = settings.PetEnabled,
+                PetType = settings.PetType,
+                PetSize = settings.PetSize,
+                PetMode = settings.PetMode,
+                PetBubbleEnabled = settings.PetBubbleEnabled,
+                PetBubbleNoteIt = settings.PetBubbleNoteIt,
+                PetBubbleCalendar = settings.PetBubbleCalendar,
+                PetBubbleAiReply = settings.PetBubbleAiReply,
+                PetBubbleLolPatch = settings.PetBubbleLolPatch,
+                CalendarSources = new List<CalendarSource>()
+            };
+
+            if (settings.CalendarSources != null)
+            {
+                foreach (CalendarSource src in settings.CalendarSources)
+                {
+                    if (src == null) continue;
+                    disk.CalendarSources.Add(new CalendarSource
+                    {
+                        Id = src.Id,
+                        Name = src.Name,
+                        Provider = src.Provider,
+                        IcsUrl = ProtectSecret(src.IcsUrl),
+                        ColorHex = src.ColorHex,
+                        Enabled = src.Enabled,
+                        LastSynced = src.LastSynced
+                    });
+                }
+            }
+
+            SaveJson("settings.json", disk);
         }
 
         public static List<NoteItem> LoadNotes()
@@ -254,17 +352,11 @@ namespace MiAmorApp
                 return sessions;
             }
 
-            // Migrate previous single chat_history.json if it exists
             List<ChatMessage> legacy = LoadJson<List<ChatMessage>>("chat_history.json", null);
             sessions = new List<ChatSession>();
             if (legacy != null && legacy.Count > 0)
             {
-                ChatSession migrated = new ChatSession
-                {
-                    Title = "Chat principal",
-                    Messages = legacy
-                };
-                sessions.Add(migrated);
+                sessions.Add(new ChatSession { Title = "Chat principal", Messages = legacy });
             }
             else
             {
@@ -277,27 +369,6 @@ namespace MiAmorApp
         public static void SaveChatSessions(List<ChatSession> sessions)
         {
             SaveJson("chat_sessions.json", sessions);
-        }
-
-        public static List<ChatMessage> LoadChatHistory()
-        {
-            List<ChatMessage> history = LoadJson<List<ChatMessage>>("chat_history.json", null);
-            if (history == null || history.Count == 0)
-            {
-                history = new List<ChatMessage>();
-                history.Add(new ChatMessage
-                {
-                    Role = "assistant",
-                    Content = "Hola! Soy tu asistente personal con memoria. Cuéntame cosas importantes (fechas, gustos, pendientes, tu main de LoL o lo que quieras recordar) y las guardaré automáticamente.\n\nTambién puedes conectar Google Gemini (gratis), OpenAI u Ollama desde Ajustes > Asistente IA para tener respuestas de IA completas."
-                });
-                SaveChatHistory(history);
-            }
-            return history;
-        }
-
-        public static void SaveChatHistory(List<ChatMessage> history)
-        {
-            SaveJson("chat_history.json", history);
         }
 
         public static List<MemoryFact> LoadMemories()
@@ -361,10 +432,7 @@ namespace MiAmorApp
                     }
                     else
                     {
-                        if (key.GetValue(AppRegistryName) != null)
-                        {
-                            key.DeleteValue(AppRegistryName, false);
-                        }
+                        if (key.GetValue(AppRegistryName) != null) key.DeleteValue(AppRegistryName, false);
                         message = "Inicio automático con Windows desactivado.";
                     }
                     return true;

@@ -40,7 +40,7 @@ foreach ($sz in $sizes) {
     $ms.Dispose(); $b.Dispose()
 }
 
-$outPath = "C:\Users\nayel\.gemini\antigravity\scratch\miamor-app\ForHoney.ico"
+$outPath = Join-Path $PSScriptRoot "ForHoney.ico"
 $fs = [System.IO.File]::Create($outPath)
 $bw = New-Object System.IO.BinaryWriter($fs)
 # ICONDIR header

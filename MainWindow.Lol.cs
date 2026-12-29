@@ -28,8 +28,14 @@ namespace MiAmorApp
             DockPanel hd = new DockPanel();
 
             StackPanel hb = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            hb.Children.Add(UiHelpers.IconOnly("\uE72C", "Actualizar datos desde Riot", delegate { RefreshLolDataAsync(true); }));
-            Button notes = UiHelpers.BtnIcon("\uE8A7", "Notas oficiales", "primary", delegate { UiHelpers.OpenUrl(_lolData.OfficialNotesUrl); });
+            hb.Children.Add(UiHelpers.IconOnly("\uE72C", "Actualizar datos desde Riot", async delegate { await RefreshLolDataAsync(true); }));
+            Button notes = UiHelpers.BtnIcon("\uE8A7", "Notas oficiales", "primary", delegate
+            {
+                string safeUrl = LolService.IsSafeOfficialNotesUrl(_lolData.OfficialNotesUrl)
+                    ? _lolData.OfficialNotesUrl
+                    : "https://www.leagueoflegends.com/es-mx/news/tags/patch-notes/";
+                UiHelpers.OpenUrl(safeUrl);
+            });
             notes.Margin = new Thickness(6, 0, 6, 0);
             hb.Children.Add(notes);
             hb.Children.Add(UiHelpers.BtnIcon("\uE8A7", "Tier list en vivo", "subtle", delegate { UiHelpers.OpenUrl("https://u.gg/lol/tier-list"); }));

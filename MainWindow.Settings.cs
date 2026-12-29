@@ -104,7 +104,7 @@ namespace MiAmorApp
                 12, UiHelpers.SubC, FontWeights.Normal));
 
             TextBox cid = UiHelpers.Input(_settings.GoogleClientId);
-            TextBox csec = UiHelpers.Input(_settings.GoogleClientSecret);
+            PasswordBox csec = UiHelpers.SecretInput(_settings.GoogleClientSecret);
             TextBlock gmsg = UiHelpers.Label("", 12, UiHelpers.SubC, FontWeights.Normal);
             gmsg.Margin = new Thickness(0, 8, 0, 0);
 
@@ -120,12 +120,12 @@ namespace MiAmorApp
                     if (TryReadGoogleJson(ofd.FileName, out id, out sec, out err))
                     {
                         cid.Text = id;
-                        csec.Text = sec;
+                        csec.Password = sec;
                         _settings.GoogleClientId = id;
                         _settings.GoogleClientSecret = sec;
                         StorageService.SaveSettings(_settings);
                         gmsg.Foreground = UiHelpers.Hex("#86EFAC");
-                        gmsg.Text = "¡Archivo leído! Ahora pulsa \"Iniciar sesión con Google\".";
+                        gmsg.Text = "¡Archivo leído y cifrado con DPAPI! Ahora pulsa \"Iniciar sesión con Google\".";
                     }
                     else
                     {
@@ -141,7 +141,7 @@ namespace MiAmorApp
             console.Margin = new Thickness(0, 0, 8, 0);
             gQuick.Children.Add(console);
 
-            Button openEnv = UiHelpers.BtnIcon("\uE7C3", "Abrir .env", "subtle", delegate { UiHelpers.OpenUrl(EnvLoader.GetEnvFilePath()); });
+            Button openEnv = UiHelpers.BtnIcon("\uE7C3", "Abrir .env", "subtle", delegate { UiHelpers.OpenLocalTextFile(EnvLoader.GetEnvFilePath()); });
             gQuick.Children.Add(openEnv);
             gp.Children.Add(gQuick);
 
@@ -159,9 +159,9 @@ namespace MiAmorApp
             {
                 EnvLoader.ApplyToSettings(_settings);
                 if (!EnvLoader.IsPlaceholder(cid.Text)) _settings.GoogleClientId = cid.Text.Trim();
-                if (!EnvLoader.IsPlaceholder(csec.Text)) _settings.GoogleClientSecret = csec.Text.Trim();
+                if (!EnvLoader.IsPlaceholder(csec.Password)) _settings.GoogleClientSecret = csec.Password.Trim();
                 cid.Text = _settings.GoogleClientId;
-                csec.Text = _settings.GoogleClientSecret;
+                csec.Password = _settings.GoogleClientSecret;
                 StorageService.SaveSettings(_settings);
                 if (!GoogleService.HasCredentials(_settings))
                 {
@@ -252,9 +252,9 @@ namespace MiAmorApp
             nlink.Margin = new Thickness(0, 10, 0, 10);
             nlink.HorizontalAlignment = HorizontalAlignment.Left;
             np.Children.Add(nlink);
-            TextBox ntok = UiHelpers.Input(_settings.NotionToken);
+            PasswordBox ntok = UiHelpers.SecretInput(_settings.NotionToken);
             ntok.Margin = new Thickness(0, 0, 0, 10);
-            np.Children.Add(UiHelpers.Label("Secreto de la integración", 11.5, UiHelpers.SubC, FontWeights.Normal));
+            np.Children.Add(UiHelpers.Label("Secreto de la integración (oculto y cifrado con DPAPI)", 11.5, UiHelpers.SubC, FontWeights.Normal));
             np.Children.Add(ntok);
             TextBlock nstate = UiHelpers.Label(
                 string.IsNullOrEmpty(_settings.NotionDatabaseId) ? "Base de datos: ninguna seleccionada" : "Base de datos: " + _settings.NotionDatabaseName,
@@ -266,7 +266,7 @@ namespace MiAmorApp
             search.HorizontalAlignment = HorizontalAlignment.Left;
             search.Click += async delegate
             {
-                _settings.NotionToken = ntok.Text.Trim();
+                _settings.NotionToken = ntok.Password.Trim();
                 StorageService.SaveSettings(_settings);
                 dbHost.Children.Clear();
                 if (_settings.NotionToken.Length == 0) { dbHost.Children.Add(UiHelpers.Label("Pega primero el secreto.", 12, "#FCA5A5", FontWeights.Normal)); return; }
@@ -318,7 +318,7 @@ namespace MiAmorApp
             ip.Children.Add(ilinks);
 
             string prov = _settings.AiProvider ?? "local";
-            TextBox akey = UiHelpers.Input(_settings.AiApiKey);
+            PasswordBox akey = UiHelpers.SecretInput(_settings.AiApiKey);
             TextBox amodel = UiHelpers.Input(_settings.AiModel);
             ip.Children.Add(UiHelpers.Label("Motor", 11.5, UiHelpers.SubC, FontWeights.Normal));
             ip.Children.Add(UiHelpers.Chips(new string[] { "gemini", "openai", "ollama", "local" }, new string[] { "Gemini", "OpenAI", "Ollama (local)", "Chatbot integrado" }, prov, delegate(string v)
@@ -341,7 +341,7 @@ namespace MiAmorApp
             isave.Click += async delegate
             {
                 _settings.AiProvider = prov;
-                _settings.AiApiKey = AiChatService.CleanApiKey(akey.Text);
+                _settings.AiApiKey = AiChatService.CleanApiKey(akey.Password);
                 _settings.AiModel = amodel.Text.Trim();
                 StorageService.SaveSettings(_settings);
                 if (prov == "local") { imsg.Foreground = UiHelpers.Hex(UiHelpers.SubC); imsg.Text = "Guardado. Se usará el chatbot integrado (LoL, Minecraft y Calendario)."; return; }
@@ -576,7 +576,7 @@ namespace MiAmorApp
             testToast.Margin = new Thickness(0, 0, 8, 0);
             sb.Children.Add(testToast);
 
-            Button data = UiHelpers.BtnIcon("\uE8B7", "Carpeta de datos", "subtle", delegate { UiHelpers.OpenUrl(StorageService.DataDirectory); });
+            Button data = UiHelpers.BtnIcon("\uE8B7", "Carpeta de datos", "subtle", delegate { UiHelpers.OpenLocalFolder(StorageService.DataDirectory); });
             data.Margin = new Thickness(0, 0, 8, 0);
             sb.Children.Add(data);
             sb.Children.Add(UiHelpers.Btn("Cerrar la app por completo", "danger", delegate

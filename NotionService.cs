@@ -85,7 +85,7 @@ namespace MiAmorApp
         private static async Task<string> GetTitlePropAsync(string token, string dbId)
         {
             if (TitleProps.ContainsKey(dbId)) return TitleProps[dbId];
-            Dictionary<string, object> root = await CallAsync(token, HttpMethod.Get, "databases/" + dbId, null);
+            Dictionary<string, object> root = await CallAsync(token, HttpMethod.Get, "databases/" + Uri.EscapeDataString(dbId), null);
             string name = "Name";
             Dictionary<string, object> props = J.C(root, "properties");
             if (props != null)
@@ -107,7 +107,7 @@ namespace MiAmorApp
             Dictionary<string, object> body = new Dictionary<string, object>();
             body["page_size"] = 50;
             body["sorts"] = new object[] { sort };
-            Dictionary<string, object> root = await CallAsync(token, HttpMethod.Post, "databases/" + dbId + "/query", body);
+            Dictionary<string, object> root = await CallAsync(token, HttpMethod.Post, "databases/" + Uri.EscapeDataString(dbId) + "/query", body);
             List<NoteItem> list = new List<NoteItem>();
             if (root == null) return list;
             foreach (object o in J.A(root.ContainsKey("results") ? root["results"] : null))
@@ -141,7 +141,7 @@ namespace MiAmorApp
 
         public static async Task<string> GetPageTextAsync(string token, string pageId)
         {
-            Dictionary<string, object> root = await CallAsync(token, HttpMethod.Get, "blocks/" + pageId + "/children?page_size=100", null);
+            Dictionary<string, object> root = await CallAsync(token, HttpMethod.Get, "blocks/" + Uri.EscapeDataString(pageId) + "/children?page_size=100", null);
             StringBuilder sb = new StringBuilder();
             if (root == null) return "";
             foreach (object o in J.A(root.ContainsKey("results") ? root["results"] : null))
@@ -219,22 +219,23 @@ namespace MiAmorApp
             string propName = await GetTitlePropAsync(token, dbId);
             Dictionary<string, object> body = new Dictionary<string, object>();
             body["properties"] = TitleProperty(propName, title);
-            await CallAsync(token, new HttpMethod("PATCH"), "pages/" + pageId, body);
+            string safePage = Uri.EscapeDataString(pageId);
+            await CallAsync(token, new HttpMethod("PATCH"), "pages/" + safePage, body);
 
-            Dictionary<string, object> existing = await CallAsync(token, HttpMethod.Get, "blocks/" + pageId + "/children?page_size=100", null);
+            Dictionary<string, object> existing = await CallAsync(token, HttpMethod.Get, "blocks/" + safePage + "/children?page_size=100", null);
             if (existing != null)
             {
                 foreach (object o in J.A(existing.ContainsKey("results") ? existing["results"] : null))
                 {
                     string id = J.S(J.D(o), "id");
-                    if (id.Length > 0) await CallAsync(token, HttpMethod.Delete, "blocks/" + id, null);
+                    if (id.Length > 0) await CallAsync(token, HttpMethod.Delete, "blocks/" + Uri.EscapeDataString(id), null);
                 }
             }
             if (!string.IsNullOrEmpty(content))
             {
                 Dictionary<string, object> ch = new Dictionary<string, object>();
                 ch["children"] = MakeBlocks(content);
-                await CallAsync(token, new HttpMethod("PATCH"), "blocks/" + pageId + "/children", ch);
+                await CallAsync(token, new HttpMethod("PATCH"), "blocks/" + safePage + "/children", ch);
             }
         }
 
@@ -242,7 +243,7 @@ namespace MiAmorApp
         {
             Dictionary<string, object> body = new Dictionary<string, object>();
             body["archived"] = true;
-            await CallAsync(token, new HttpMethod("PATCH"), "pages/" + pageId, body);
+            await CallAsync(token, new HttpMethod("PATCH"), "pages/" + Uri.EscapeDataString(pageId), body);
         }
     }
 }

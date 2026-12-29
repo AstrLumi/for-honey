@@ -1,5 +1,6 @@
 {
-  "version": "1.5.0",
-  "download_url": "https://github.com/AstrLumi/for-honey/raw/main/ForHoney_v1.5.0.exe",
-  "notes": "Nuevos sprites 4-bit ultra limpios (Foquita, Vaquita y Gatito + 2 Próximamente), menú en arco sin bajar de la barra de tareas"
+  "version": "1.6.0",
+  "download_url": "https://github.com/AstrLumi/for-honey/raw/main/ForHoney_v1.6.0.exe",
+  "sha256": "f4bc6e8aba6ac113f1d6f18d0d07b7236d2337d6ef12e93dfc24b594390d4dcf",
+  "notes": "Auditoría de seguridad completa: E2EE AES-256+HMAC en NoteIt, cifrado DPAPI de credenciales, verificación SHA-256 y actualizador PowerShell seguro, CSP y protección anti prompt-injection"
 }

@@ -19,6 +19,10 @@ namespace MiAmorApp
         {
             bool createdNew;
             _singleInstanceMutex = new Mutex(true, "ForHoney_SingleInstance_Mutex_v1", out createdNew);
+            if (!createdNew)
+            {
+                return;
+            }
 
             Application app = new Application();
             app.ShutdownMode = ShutdownMode.OnExplicitShutdown;

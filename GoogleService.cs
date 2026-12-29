@@ -172,28 +172,44 @@ namespace MiAmorApp
                         int eol = req.IndexOf("\r\n", StringComparison.Ordinal);
                         string first = eol > 0 ? req.Substring(0, eol) : req;
                         string[] parts = first.Split(' ');
+                        string method = parts.Length > 0 ? parts[0] : "";
                         string path = parts.Length > 1 ? parts[1] : "";
                         int q = path.IndexOf('?');
+                        string routePath = q >= 0 ? path.Substring(0, q) : path;
                         string query = q >= 0 ? path.Substring(q + 1) : "";
 
+                        string expectedPath = "/";
+                        try { expectedPath = new Uri(redirect).AbsolutePath; } catch { }
+                        bool validRoute = method.Equals("GET", StringComparison.Ordinal) &&
+                                          routePath.Equals(expectedPath, StringComparison.Ordinal);
+
                         string gotCode = null, gotErr = null, gotState = null;
-                        foreach (string kv in query.Split('&'))
+                        if (validRoute)
                         {
-                            int eq = kv.IndexOf('=');
-                            if (eq <= 0) continue;
-                            string k = kv.Substring(0, eq);
-                            string v = Uri.UnescapeDataString(kv.Substring(eq + 1).Replace('+', ' '));
-                            if (k == "code") gotCode = v;
-                            else if (k == "error") gotErr = v;
-                            else if (k == "state") gotState = v;
+                            foreach (string kv in query.Split('&'))
+                            {
+                                int eq = kv.IndexOf('=');
+                                if (eq <= 0) continue;
+                                string k = kv.Substring(0, eq);
+                                string v = Uri.UnescapeDataString(kv.Substring(eq + 1).Replace('+', ' '));
+                                if (k == "code") gotCode = v;
+                                else if (k == "error") gotErr = v;
+                                else if (k == "state") gotState = v;
+                            }
                         }
 
-                        bool relevant = gotCode != null || gotErr != null;
+                        bool relevant = validRoute && (gotCode != null || gotErr != null);
                         string html = relevant
                             ? "<html><head><meta charset='utf-8'><title>For honey</title></head><body style='font-family:Segoe UI,sans-serif;background:#341539;color:#f6ecf8;display:flex;align-items:center;justify-content:center;height:100vh;margin:0'><div style='text-align:center'><h2>Listo &#9825;</h2><p>Sesión iniciada. Ya puedes cerrar esta pestaña y volver a For honey.</p></div></body></html>"
                             : "";
                         byte[] body = Encoding.UTF8.GetBytes(html);
-                        string head = (relevant ? "HTTP/1.1 200 OK" : "HTTP/1.1 404 Not Found") + "\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + body.Length + "\r\nConnection: close\r\n\r\n";
+                        string head = (relevant ? "HTTP/1.1 200 OK" : "HTTP/1.1 404 Not Found")
+                            + "\r\nContent-Type: text/html; charset=utf-8"
+                            + "\r\nX-Content-Type-Options: nosniff"
+                            + "\r\nCache-Control: no-store"
+                            + "\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'"
+                            + "\r\nContent-Length: " + body.Length
+                            + "\r\nConnection: close\r\n\r\n";
                         byte[] headBytes = Encoding.ASCII.GetBytes(head);
                         await ns.WriteAsync(headBytes, 0, headBytes.Length);
                         if (body.Length > 0) await ns.WriteAsync(body, 0, body.Length);
@@ -237,7 +253,7 @@ namespace MiAmorApp
                 int expires;
                 if (!int.TryParse(J.S(root, "expires_in"), out expires)) expires = 3000;
                 _accessExpiry = DateTime.UtcNow.AddSeconds(expires - 60);
-                s.GoogleEmail = EmailFromIdToken(J.S(root, "id_token"));
+                s.GoogleEmail = EmailFromIdToken(J.S(root, "id_token"), s.GoogleClientId.Trim());
                 return null;
             }
             catch (Exception ex)
@@ -246,7 +262,7 @@ namespace MiAmorApp
             }
         }
 
-        private static string EmailFromIdToken(string idToken)
+        private static string EmailFromIdToken(string idToken, string expectedClientId)
         {
             try
             {
@@ -255,7 +271,12 @@ namespace MiAmorApp
                 string b = p[1].Replace('-', '+').Replace('_', '/');
                 while (b.Length % 4 != 0) b += "=";
                 string json = Encoding.UTF8.GetString(Convert.FromBase64String(b));
-                return J.S(J.D(Json.DeserializeObject(json)), "email");
+                Dictionary<string, object> claims = J.D(Json.DeserializeObject(json));
+                string iss = J.S(claims, "iss");
+                string aud = J.S(claims, "aud");
+                if (iss != "https://accounts.google.com" && iss != "accounts.google.com") return "";
+                if (!string.IsNullOrEmpty(expectedClientId) && aud != expectedClientId) return "";
+                return J.S(claims, "email");
             }
             catch { return ""; }
         }

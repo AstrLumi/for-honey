@@ -135,7 +135,7 @@ namespace MiAmorApp
             {
                 // 2. Discover newest official Spanish patch note article link from Riot
                 string html = await Http.GetStringAsync("https://www.leagueoflegends.com/es-mx/news/tags/patch-notes/");
-                Match m = Regex.Match(html, @"href=""(/es-mx/news/game-updates/patch-[^""]+notes[^""]*)""", RegexOptions.IgnoreCase);
+                Match m = Regex.Match(html, @"href=""(/es-mx/news/game-updates/patch-[a-zA-Z0-9_-]*notes[a-zA-Z0-9_-]*/?)""", RegexOptions.IgnoreCase);
                 if (m.Success)
                 {
                     data.OfficialNotesUrl = "https://www.leagueoflegends.com" + m.Groups[1].Value;
@@ -151,14 +151,25 @@ namespace MiAmorApp
             return data;
         }
 
+        private static readonly Regex SafeIdRx = new Regex(@"^[A-Za-z0-9_]{1,40}$", RegexOptions.Compiled);
+        private static readonly Regex SafeVerRx = new Regex(@"^[0-9.]{1,20}$", RegexOptions.Compiled);
+
+        public static bool IsSafeOfficialNotesUrl(string url)
+        {
+            Uri u;
+            return Uri.TryCreate(url, UriKind.Absolute, out u) &&
+                   u.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) &&
+                   u.Host.Equals("www.leagueoflegends.com", StringComparison.OrdinalIgnoreCase);
+        }
+
         public static async Task<string> GetChampionArtPathAsync(string ddragonId)
         {
-            if (string.IsNullOrWhiteSpace(ddragonId)) return null;
+            if (string.IsNullOrWhiteSpace(ddragonId) || !SafeIdRx.IsMatch(ddragonId)) return null;
             string cachePath = Path.Combine(StorageService.CacheDirectory, "loading_" + ddragonId + ".jpg");
             if (File.Exists(cachePath) && new FileInfo(cachePath).Length > 2000) return cachePath;
             try
             {
-                byte[] bytes = await Http.GetByteArrayAsync("https://ddragon.leagueoflegends.com/cdn/img/champion/loading/" + ddragonId + "_0.jpg");
+                byte[] bytes = await Http.GetByteArrayAsync("https://ddragon.leagueoflegends.com/cdn/img/champion/loading/" + Uri.EscapeDataString(ddragonId) + "_0.jpg");
                 if (bytes != null && bytes.Length > 2000)
                 {
                     File.WriteAllBytes(cachePath, bytes);
@@ -171,8 +182,8 @@ namespace MiAmorApp
 
         public static async Task<string> GetChampionIconPathAsync(string ddragonVersion, string ddragonId)
         {
-            if (string.IsNullOrWhiteSpace(ddragonId)) return null;
-            string safeVer = string.IsNullOrWhiteSpace(ddragonVersion) ? "16.24.1" : ddragonVersion;
+            if (string.IsNullOrWhiteSpace(ddragonId) || !SafeIdRx.IsMatch(ddragonId)) return null;
+            string safeVer = (!string.IsNullOrWhiteSpace(ddragonVersion) && SafeVerRx.IsMatch(ddragonVersion)) ? ddragonVersion : "16.24.1";
             string cachePath = Path.Combine(StorageService.CacheDirectory, ddragonId + ".png");
 
             if (File.Exists(cachePath) && new FileInfo(cachePath).Length > 500)
@@ -182,7 +193,7 @@ namespace MiAmorApp
 
             try
             {
-                string url = "https://ddragon.leagueoflegends.com/cdn/" + safeVer + "/img/champion/" + ddragonId + ".png";
+                string url = "https://ddragon.leagueoflegends.com/cdn/" + safeVer + "/img/champion/" + Uri.EscapeDataString(ddragonId) + ".png";
                 byte[] bytes = await Http.GetByteArrayAsync(url);
                 if (bytes != null && bytes.Length > 500)
                 {

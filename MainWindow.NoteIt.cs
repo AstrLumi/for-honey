@@ -91,20 +91,31 @@ namespace MiAmorApp
             Button saveCodeBtn = UiHelpers.Btn("Vincular", "primary", async delegate
             {
                 string norm = NoteItService.NormalizeCode(codeBox.Text);
-                if (norm.Length < 4)
+                if (norm.Length < 10)
                 {
-                    _noteItStatus.Text = "Usa un código de al menos 4 letras/números (ej: HONEY-4821).";
+                    _noteItStatus.Text = "Por seguridad E2EE usa un código de al menos 10 caracteres (o pulsa el dado para generar uno seguro).";
                     return;
                 }
                 _settings.NoteItCode = norm;
                 _settings.NoteItSenderName = string.IsNullOrWhiteSpace(nameBox.Text) ? "Amor" : nameBox.Text.Trim();
                 codeBox.Text = norm;
                 StorageService.SaveSettings(_settings);
-                _noteItStatus.Text = "Vinculado al código " + norm + ". Buscando notitas…";
+                _noteItStatus.Text = "Vinculado con cifrado E2EE (AES-256 + HMAC). Buscando notitas…";
                 await PollNoteItAsync(true);
             });
             saveCodeBtn.Margin = new Thickness(8, 0, 6, 0);
             linkBtns.Children.Add(saveCodeBtn);
+
+            Button genCodeBtn = UiHelpers.IconOnly("\uE777", "Generar nuevo código criptográfico seguro", delegate
+            {
+                string fresh = NoteItService.GenerateSecureCode();
+                codeBox.Text = fresh;
+                _settings.NoteItCode = fresh;
+                StorageService.SaveSettings(_settings);
+                _noteItStatus.Text = "Nuevo código seguro E2EE generado. Compártelo con 'Link iPhone'.";
+            });
+            genCodeBtn.Margin = new Thickness(0, 0, 4, 0);
+            linkBtns.Children.Add(genCodeBtn);
 
             Button copyIphoneBtn = UiHelpers.BtnIcon("\uE8C8", "Link iPhone", "subtle", delegate
             {
@@ -350,7 +361,7 @@ namespace MiAmorApp
             };
             cs.Children.Add(sendBtn);
 
-            _noteItStatus = UiHelpers.Label("Código activo: " + _settings.NoteItCode + "  ·  Sincronización en vivo cada 12s", 11.5, UiHelpers.SubC, FontWeights.Normal);
+            _noteItStatus = UiHelpers.Label("Cifrado E2EE activo (AES-256 + HMAC)  ·  Sincronización cada 12s", 11.5, UiHelpers.SubC, FontWeights.Normal);
             _noteItStatus.Margin = new Thickness(0, 8, 0, 0);
             cs.Children.Add(_noteItStatus);
 

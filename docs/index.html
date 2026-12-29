@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src https://ntfy.sh; img-src 'self' data:; base-uri 'none'; form-action 'none';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -41,15 +42,15 @@
     .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; }
     .brand .heart { color: var(--heart); font-size: 19px; }
     .pill {
-      font-size: 11.5px;
-      background: rgba(192,132,252,0.16);
-      color: #F3E8FF;
+      font-size: 11px;
+      background: rgba(74,222,128,0.16);
+      color: #86EFAC;
       padding: 5px 10px;
       border-radius: 99px;
       font-weight: 600;
     }
     .row { display: flex; gap: 8px; align-items: center; }
-    input[type="text"], textarea {
+    input[type="text"], input[type="password"], textarea {
       width: 100%;
       background: rgba(255,255,255,0.06);
       border: 1px solid rgba(255,255,255,0.14);
@@ -60,7 +61,7 @@
       outline: none;
       font-family: inherit;
     }
-    input[type="text"]:focus, textarea:focus { border-color: var(--accent); }
+    input:focus, textarea:focus { border-color: var(--accent); }
     label { display: block; font-size: 11.5px; color: var(--sub); margin-bottom: 4px; }
     .btn {
       border: none;
@@ -134,24 +135,23 @@
   <div class="app">
     <div class="tile header">
       <div class="brand"><span class="heart">♥</span> For honey · NoteIt</div>
-      <div class="pill" id="codeBadge">Sin código</div>
+      <div class="pill" id="codeBadge">E2EE</div>
     </div>
 
     <div class="tile">
       <div class="row">
-        <div style="flex:1.2">
-          <label>Código de vinculación</label>
-          <input type="text" id="codeInput" placeholder="HONEY-1234" autocapitalize="characters" />
+        <div style="flex:1.3">
+          <label>Código secreto E2EE</label>
+          <input type="password" id="codeInput" placeholder="FH-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" />
         </div>
-        <div style="flex:1">
+        <div style="flex:0.9">
           <label>Tu nombre</label>
-          <input type="text" id="nameInput" placeholder="Amor" />
+          <input type="text" id="nameInput" placeholder="Amor" maxlength="40" />
         </div>
       </div>
     </div>
 
     <div class="tile">
-      <!-- Modo Dibujar / Solo escribir + Fondo -->
       <div class="palette">
         <div class="row">
           <button class="btn subtle active" id="modeDrawBtn" onclick="setMode('draw')">Dibujar</button>
@@ -160,7 +160,6 @@
         <div class="dots" id="bgDots"></div>
       </div>
 
-      <!-- Sección de dibujo con Lápiz + Goma de borrar -->
       <div id="drawSection">
         <div class="palette">
           <div class="dots" id="penDots"></div>
@@ -188,26 +187,29 @@
       </div>
 
       <label for="msgInput" style="margin-top:4px">Escribe tu notita:</label>
-      <textarea id="msgInput" rows="2" placeholder="Escribe un mensajito bonito aquí..."></textarea>
-      <button class="btn" id="sendBtn" style="width:100%;margin-top:10px;padding:12px" onclick="sendNote()">Enviar al PC ♥</button>
+      <textarea id="msgInput" rows="2" maxlength="600" placeholder="Escribe un mensajito bonito aquí..."></textarea>
+      <button class="btn" id="sendBtn" style="width:100%;margin-top:10px;padding:12px" onclick="sendNote()">Enviar cifrado al PC ♥</button>
       <div class="status" id="status"></div>
     </div>
 
     <div class="tile">
       <div class="header">
-        <div style="font-weight:600;font-size:14.5px">Muro reciente ♥</div>
+        <div style="font-weight:600;font-size:14.5px">Muro cifrado ♥</div>
         <button class="btn subtle" onclick="loadFeed()">Actualizar</button>
       </div>
       <div id="feed"></div>
     </div>
 
-    <div class="tip">Tip iPhone: en Safari toca Compartir → "Agregar a inicio" para tenerlo como app ♥</div>
+    <div class="tip">Cifrado extremo a extremo (AES-256 + HMAC-SHA256) · En Safari toca Compartir → "Agregar a inicio"</div>
   </div>
 
   <script>
     const PEN_COLORS = ["#F472B6", "#C084FC", "#FFFFFF", "#FDE047", "#38BDF8", "#4ADE80", "#F87171", "#2E2136"];
     const BG_COLORS  = ["#22222A", "#341539", "#FAF6F0", "#3B1D36"];
-    const SALT = "forhoney-noteit-v1:";
+    const TOPIC_SALT = "forhoney-topic-v2:";
+    const ENC_SALT   = "forhoney-enc-v2:";
+    const MAC_SALT   = "forhoney-mac-v2:";
+    const HEX_RX     = /^#[0-9A-Fa-f]{6}$/;
 
     const canvas = document.getElementById("pad");
     const ctx = canvas.getContext("2d");
@@ -230,9 +232,24 @@
     let drawing = false;
 
     function normCode(c) { return (c || "").trim().toUpperCase().replace(/\s+/g, ""); }
+    function safeHex(h, fallback) { return (typeof h === "string" && HEX_RX.test(h.trim())) ? h.trim() : fallback; }
 
-    const params = new URLSearchParams(location.search);
-    const initialCode = normCode(params.get("code") || localStorage.getItem("fh_code") || "");
+    function extractCodeFromUrl() {
+      // Prefer secure URL fragment (#code=...) so secret is never sent to HTTP servers
+      if (location.hash && location.hash.length > 1) {
+        const hp = new URLSearchParams(location.hash.slice(1));
+        if (hp.get("code")) return hp.get("code");
+      }
+      const qp = new URLSearchParams(location.search);
+      return qp.get("code") || "";
+    }
+
+    const fromUrl = normCode(extractCodeFromUrl());
+    if (fromUrl) {
+      localStorage.setItem("fh_code_v2", fromUrl);
+      try { history.replaceState(null, "", location.pathname); } catch {}
+    }
+    const initialCode = normCode(fromUrl || localStorage.getItem("fh_code_v2") || "");
     const initialName = localStorage.getItem("fh_name") || "Amor";
     codeInput.value = initialCode;
     nameInput.value = initialName;
@@ -240,14 +257,14 @@
 
     codeInput.addEventListener("input", () => {
       const c = normCode(codeInput.value);
-      localStorage.setItem("fh_code", c);
+      localStorage.setItem("fh_code_v2", c);
       updateCodeBadge();
     });
-    nameInput.addEventListener("input", () => localStorage.setItem("fh_name", nameInput.value.trim()));
+    nameInput.addEventListener("input", () => localStorage.setItem("fh_name", nameInput.value.trim().slice(0, 40)));
 
     function updateCodeBadge() {
       const c = normCode(codeInput.value);
-      codeBadge.textContent = c ? c : "Sin código";
+      codeBadge.textContent = c.length >= 10 ? "E2EE activo" : "Código corto";
     }
 
     function setMode(m) {
@@ -261,10 +278,10 @@
 
     function applyBgToTextOnly() {
       if (mode === "text") {
-        msgInput.style.background = cardBg;
+        msgInput.style.backgroundColor = cardBg;
         msgInput.style.color = isLightHex(cardBg) ? "#2E2136" : "#FFFFFF";
       } else {
-        msgInput.style.background = "";
+        msgInput.style.backgroundColor = "";
         msgInput.style.color = "";
       }
     }
@@ -279,7 +296,7 @@
     PEN_COLORS.forEach((hex, idx) => {
       const d = document.createElement("div");
       d.className = "dot" + (idx === 0 ? " active" : "");
-      d.style.background = hex;
+      d.style.backgroundColor = hex;
       d.onclick = () => {
         penColor = hex;
         setEraser(false);
@@ -293,10 +310,10 @@
     BG_COLORS.forEach((hex) => {
       const d = document.createElement("div");
       d.className = "bg-dot";
-      d.style.background = hex;
+      d.style.backgroundColor = hex;
       d.onclick = () => {
         cardBg = hex;
-        canvasWrap.style.background = hex;
+        canvasWrap.style.backgroundColor = hex;
         applyBgToTextOnly();
         redraw();
       };
@@ -320,10 +337,11 @@
       if (canvas.setPointerCapture && e.pointerId !== undefined) {
         try { canvas.setPointerCapture(e.pointerId); } catch {}
       }
+      if (strokes.length >= 60) return;
       drawing = true;
       const p = getPos(e);
       const col = eraser ? "ERASE" : penColor;
-      const w = eraser ? Math.max(14, penSize * 2.8) : penSize;
+      const w = eraser ? Math.max(14, Math.min(20, penSize * 2.8)) : penSize;
       current = { c: col, w, p: [p.x, p.y] };
       strokes.push(current);
       redraw();
@@ -331,6 +349,7 @@
     function moveDraw(e) {
       if (!drawing || !current) return;
       e.preventDefault();
+      if (current.p.length >= 600) return;
       const p = getPos(e);
       const arr = current.p;
       if (arr.length >= 2 && Math.abs(p.x - arr[arr.length - 2]) + Math.abs(p.y - arr[arr.length - 1]) < 4) return;
@@ -347,44 +366,98 @@
 
     function drawStrokes(targetCtx, list, bgHex) {
       targetCtx.clearRect(0, 0, 320, 220);
-      const eraseCol = bgHex || "#22222A";
-      for (const st of (list || [])) {
-        if (!st || !st.p || st.p.length < 2) continue;
-        const col = st.c === "ERASE" ? eraseCol : (st.c || "#F472B6");
+      const eraseCol = safeHex(bgHex, "#22222A");
+      const safeList = Array.isArray(list) ? list.slice(0, 60) : [];
+      for (const st of safeList) {
+        if (!st || !Array.isArray(st.p) || st.p.length < 2) continue;
+        const col = st.c === "ERASE" ? eraseCol : safeHex(st.c, "#F472B6");
+        const lw = Math.max(1, Math.min(20, Number(st.w) || 3));
+        const maxLen = Math.min(600, st.p.length);
         targetCtx.strokeStyle = col;
         targetCtx.fillStyle = col;
-        targetCtx.lineWidth = st.w || 3;
+        targetCtx.lineWidth = lw;
         targetCtx.lineCap = "round";
         targetCtx.lineJoin = "round";
-        if (st.p.length === 2) {
+        if (maxLen === 2) {
           targetCtx.beginPath();
-          targetCtx.arc(st.p[0], st.p[1], (st.w || 3) / 2, 0, Math.PI * 2);
+          targetCtx.arc(st.p[0], st.p[1], lw / 2, 0, Math.PI * 2);
           targetCtx.fill();
         } else {
           targetCtx.beginPath();
           targetCtx.moveTo(st.p[0], st.p[1]);
-          for (let i = 2; i + 1 < st.p.length; i += 2) targetCtx.lineTo(st.p[i], st.p[i + 1]);
+          for (let i = 2; i + 1 < maxLen; i += 2) targetCtx.lineTo(st.p[i], st.p[i + 1]);
           targetCtx.stroke();
         }
       }
     }
     function redraw() { drawStrokes(ctx, strokes, cardBg); }
 
+    // ===== Cifrado E2EE (AES-256-CBC + HMAC-SHA256) idéntico a NoteItService.cs =====
+    function b64Encode(u8) {
+      let bin = "";
+      for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
+      return btoa(bin);
+    }
+    function b64Decode(str) {
+      const bin = atob(str);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    async function sha256(str) {
+      return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str)));
+    }
     async function computeTopic(code) {
       const clean = normCode(code).toLowerCase();
       if (!clean) return "";
-      const data = new TextEncoder().encode(SALT + clean);
-      const buf = await crypto.subtle.digest("SHA-256", data);
-      const bytes = Array.from(new Uint8Array(buf)).slice(0, 12);
-      return "fh26_" + bytes.map(b => b.toString(16).padStart(2, "0")).join("");
+      const hash = (await sha256(TOPIC_SALT + clean)).slice(0, 16);
+      return "fh26e_" + Array.from(hash).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+    async function deriveKeys(code) {
+      const clean = normCode(code).toLowerCase();
+      const encRaw = await sha256(ENC_SALT + clean);
+      const macRaw = await sha256(MAC_SALT + clean);
+      const encKey = await crypto.subtle.importKey("raw", encRaw, { name: "AES-CBC" }, false, ["encrypt", "decrypt"]);
+      const macKey = await crypto.subtle.importKey("raw", macRaw, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+      return { encKey, macKey };
+    }
+    async function encryptEnvelope(code, plainJson) {
+      const { encKey, macKey } = await deriveKeys(code);
+      const iv = crypto.getRandomValues(new Uint8Array(16));
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-CBC", iv }, encKey, new TextEncoder().encode(plainJson)));
+      const macInput = new Uint8Array(iv.length + ct.length);
+      macInput.set(iv, 0);
+      macInput.set(ct, iv.length);
+      const mac = new Uint8Array(await crypto.subtle.sign("HMAC", macKey, macInput));
+      return JSON.stringify({ v: 2, iv: b64Encode(iv), ct: b64Encode(ct), mac: b64Encode(mac) });
+    }
+    async function decryptEnvelope(code, rawEnvelope) {
+      try {
+        const env = JSON.parse(rawEnvelope);
+        if (!env || env.v !== 2 || !env.iv || !env.ct || !env.mac) return null;
+        const iv = b64Decode(env.iv);
+        const ct = b64Decode(env.ct);
+        const mac = b64Decode(env.mac);
+        if (iv.length !== 16 || ct.length === 0 || ct.length > 65536 || mac.length !== 32) return null;
+        const { encKey, macKey } = await deriveKeys(code);
+        const macInput = new Uint8Array(iv.length + ct.length);
+        macInput.set(iv, 0);
+        macInput.set(ct, iv.length);
+        const ok = await crypto.subtle.verify("HMAC", macKey, mac, macInput);
+        if (!ok) return null;
+        const plainBuf = await crypto.subtle.decrypt({ name: "AES-CBC", iv }, encKey, ct);
+        return JSON.parse(new TextDecoder().decode(plainBuf));
+      } catch {
+        return null;
+      }
     }
 
     function compactStrokes(list, maxBytes) {
-      const limit = maxBytes || 3000;
-      let out = (list || []).map(st => {
+      const limit = maxBytes || 2100;
+      let out = (list || []).slice(0, 60).map(st => {
         const pts = [];
         let lx = -999, ly = -999;
-        for (let i = 0; i + 1 < st.p.length; i += 2) {
+        for (let i = 0; i + 1 < Math.min(600, st.p.length); i += 2) {
           const x = st.p[i], y = st.p[i + 1];
           if (i === 0 || i + 2 >= st.p.length || Math.abs(x - lx) + Math.abs(y - ly) >= 6) {
             pts.push(x, y); lx = x; ly = y;
@@ -411,7 +484,6 @@
 
     async function postToNtfy(topic, bodyStr) {
       const url = "https://ntfy.sh/" + topic;
-      // 1) Intento normal con Content-Type simple (sin preflight CORS)
       try {
         const resp = await fetch(url, {
           method: "POST",
@@ -421,10 +493,9 @@
           headers: { "Content-Type": "text/plain;charset=UTF-8" },
           body: bodyStr
         });
-        if (resp.ok) return { ok: true, verify: false };
+        if (resp.ok) return;
         throw new Error("HTTP " + resp.status);
       } catch (firstErr) {
-        // 2) Fallback para Safari iOS cuando bloquea leer la respuesta CORS ("Load failed")
         try {
           await fetch(url, {
             method: "POST",
@@ -434,13 +505,9 @@
             headers: { "Content-Type": "text/plain;charset=UTF-8" },
             body: bodyStr
           });
-          return { ok: true, verify: true };
-        } catch (secondErr) {
-          // 3) Último respaldo: sendBeacon nativo de Safari
-          if (navigator.sendBeacon) {
-            const sent = navigator.sendBeacon(url, new Blob([bodyStr], { type: "text/plain;charset=UTF-8" }));
-            if (sent) return { ok: true, verify: true };
-          }
+          return;
+        } catch {
+          if (navigator.sendBeacon && navigator.sendBeacon(url, new Blob([bodyStr], { type: "text/plain;charset=UTF-8" }))) return;
           throw firstErr;
         }
       }
@@ -459,31 +526,31 @@
 
     async function sendNote() {
       const code = normCode(codeInput.value);
-      if (code.length < 4) { setStatus("Escribe el código de vinculación primero.", "err"); return; }
-      const text = msgInput.value.trim();
+      if (code.length < 10) { setStatus("Usa tu código seguro de al menos 10 caracteres (cópialo desde 'Link iPhone').", "err"); return; }
+      const text = msgInput.value.trim().slice(0, 600);
       const includeDrawing = (mode === "draw") && strokes.length > 0;
       if (!text && !includeDrawing) { setStatus(mode === "text" ? "Escribe un mensajito ♥" : "Dibuja algo o escribe un mensajito ♥", "err"); return; }
 
       const btn = document.getElementById("sendBtn");
       btn.disabled = true;
-      setStatus("Enviando notita...", "");
+      setStatus("Cifrando y enviando...", "");
       try {
-        localStorage.setItem("fh_code", code);
+        localStorage.setItem("fh_code_v2", code);
         const topic = await computeTopic(code);
         const baseBytes = new TextEncoder().encode(text).length + 180;
-        const maxStrokeBytes = Math.max(800, 3400 - baseBytes);
+        const maxStrokeBytes = Math.max(600, 2300 - baseBytes);
         const payload = {
           id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4),
-          from: (nameInput.value || "Amor").trim(),
+          from: (nameInput.value || "Amor").trim().slice(0, 40),
           text,
-          bg: cardBg,
+          bg: safeHex(cardBg, "#22222A"),
           ts: nowStamp(),
           s: includeDrawing ? compactStrokes(strokes, maxStrokeBytes) : []
         };
-        const bodyStr = JSON.stringify(payload);
-        await postToNtfy(topic, bodyStr);
+        const envelope = await encryptEnvelope(code, JSON.stringify(payload));
+        await postToNtfy(topic, envelope);
 
-        setStatus("¡Enviada! Le llegará al PC en unos segundos ♥", "ok");
+        setStatus("¡Enviada cifrada! Le llegará al PC en unos segundos ♥", "ok");
         strokes = [];
         redraw();
         msgInput.value = "";
@@ -496,16 +563,16 @@
     }
 
     function isLightHex(hex) {
-      const c = (hex || "#22222A").replace("#", "");
-      const r = parseInt(c.slice(0, 2), 16) || 34;
-      const g = parseInt(c.slice(2, 4), 16) || 34;
-      const b = parseInt(c.slice(4, 6), 16) || 42;
+      const c = safeHex(hex, "#22222A").slice(1);
+      const r = parseInt(c.slice(0, 2), 16);
+      const g = parseInt(c.slice(2, 4), 16);
+      const b = parseInt(c.slice(4, 6), 16);
       return (0.299 * r + 0.587 * g + 0.114 * b) > 150;
     }
 
     async function loadFeed() {
       const code = normCode(codeInput.value);
-      if (code.length < 4) { feedEl.innerHTML = '<div class="status">Ingresa tu código para ver notitas.</div>'; return; }
+      if (code.length < 10) { feedEl.innerHTML = '<div class="status">Ingresa tu código secreto E2EE para ver tus notitas.</div>'; return; }
       try {
         const topic = await computeTopic(code);
         const resp = await fetch("https://ntfy.sh/" + topic + "/json?poll=1&since=all");
@@ -515,42 +582,43 @@
           if (!line.trim()) continue;
           try {
             const env = JSON.parse(line);
-            if (env.event === "message" && env.message && env.message.trim().startsWith("{")) {
-              items.push(JSON.parse(env.message));
+            if (env.event === "message" && env.message) {
+              const dec = await decryptEnvelope(code, env.message);
+              if (dec && dec.id) items.push(dec);
             }
           } catch {}
         }
         items.reverse();
         feedEl.innerHTML = "";
         if (items.length === 0) {
-          feedEl.innerHTML = '<div class="status">Todavía no hay notitas recientes. ¡Manda la primera!</div>';
+          feedEl.innerHTML = '<div class="status">Todavía no hay notitas cifradas recientes. ¡Manda la primera!</div>';
           return;
         }
         for (const it of items.slice(0, 12)) {
-          const bg = it.bg || "#22222A";
+          const bg = safeHex(it.bg, "#22222A");
           const light = isLightHex(bg);
           const box = document.createElement("div");
           box.className = "feed-item";
-          box.style.background = bg;
+          box.style.backgroundColor = bg;
           box.style.color = light ? "#2E2136" : "#FFFFFF";
 
           const meta = document.createElement("div");
           meta.className = "feed-meta";
-          meta.textContent = `♥ ${it.from || "Amor"} · ${it.ts || ""}`;
+          meta.textContent = `♥ ${(it.from || "Amor").slice(0, 40)} · ${(it.ts || "").slice(0, 24)}`;
           box.appendChild(meta);
 
-          if (it.s && it.s.length > 0) {
+          if (Array.isArray(it.s) && it.s.length > 0) {
             const c = document.createElement("canvas");
             c.width = 320; c.height = 220;
             c.className = "feed-canvas";
-            c.style.background = bg;
+            c.style.backgroundColor = bg;
             drawStrokes(c.getContext("2d"), it.s, bg);
             box.appendChild(c);
           }
           if (it.text) {
             const p = document.createElement("div");
             p.className = "feed-text";
-            p.textContent = it.text;
+            p.textContent = String(it.text).slice(0, 600);
             box.appendChild(p);
           }
           feedEl.appendChild(box);
@@ -560,8 +628,8 @@
       }
     }
 
-    if (initialCode.length >= 4) loadFeed();
-    setInterval(() => { if (normCode(codeInput.value).length >= 4) loadFeed(); }, 15000);
+    if (initialCode.length >= 10) loadFeed();
+    setInterval(() => { if (normCode(codeInput.value).length >= 10) loadFeed(); }, 15000);
   </script>
 </body>
 </html>

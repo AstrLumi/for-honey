@@ -60,14 +60,21 @@ namespace MiAmorApp
                         url = "https://" + url.Substring(9);
                     }
 
-                    if (File.Exists(url))
+                    if (url.StartsWith("\\\\", StringComparison.Ordinal))
                     {
-                        icsContent = File.ReadAllText(url, Encoding.UTF8);
+                        // Block UNC paths to prevent SMB/Net-NTLMv2 credential leaks
+                        continue;
                     }
-                    else if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-                             url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+
+                    if (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                     {
                         icsContent = await Http.GetStringAsync(url);
+                    }
+                    else if (!url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+                             url.EndsWith(".ics", StringComparison.OrdinalIgnoreCase) &&
+                             File.Exists(url))
+                    {
+                        icsContent = File.ReadAllText(url, Encoding.UTF8);
                     }
 
                     if (!string.IsNullOrWhiteSpace(icsContent))

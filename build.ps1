@@ -64,14 +64,17 @@ $args = @(
     "/r:$wpf\WindowsBase.dll",
     "/r:$fx\System.Xaml.dll",
     "/r:$fx\System.Net.Http.dll",
+    "/r:$fx\System.Security.dll",
     "/r:$fx\System.Web.Extensions.dll",
     "/r:$fx\System.Windows.Forms.dll",
     "/r:$fx\System.Drawing.dll"
 ) + $petResources + $sources
 
-Write-Host "Compilando ForHoney.exe..."
+Write-Host "Compilando $OutName..."
 & $csc @args
 if ($LASTEXITCODE -ne 0) {
     throw "Error de compilacion (codigo $LASTEXITCODE)"
 }
+$sha = (Get-FileHash -Algorithm SHA256 -Path $outExe).Hash.ToLowerInvariant()
 Write-Host "Listo! Compilado exitosamente en: $outExe"
+Write-Host "SHA-256: $sha"
