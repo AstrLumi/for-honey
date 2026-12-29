@@ -20,7 +20,7 @@ namespace MiAmorApp
             try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls12; } catch { }
             HttpClient c = new HttpClient();
             c.Timeout = TimeSpan.FromSeconds(8);
-            c.DefaultRequestHeaders.Add("User-Agent", "ForHoney/1.7 (Minecraft Helper)");
+            c.DefaultRequestHeaders.Add("User-Agent", "ForHoney/1.7.1 (Minecraft Helper)");
             return c;
         }
         private class MatchupEntry
@@ -117,7 +117,49 @@ namespace MiAmorApp
             new CraftEntry { Keys = new string[] { "reparacion", "reparación", "mending", "fortuna", "toque de seda", "encantamiento", "encantar" }, Name = "Mejores Encantamientos en Minecraft", Recipe = "• Reparación (Mending): no sale en mesa; consíguelo poniendo y quitando un Atril frente a un aldeano sin tradeos hasta que ofrezca el libro.\n• Pico principal: Eficiencia V + Irrompibilidad III + Reparación + Fortuna III (y otro con Toque de Seda).\n• Armadura: Protección IV + Irrompibilidad III + Reparación (+ Caída de Pluma IV en botas, Respiración III en casco).\n• Espada: Filo V + Saqueo III + Aspecto Ígneo II + Irrompibilidad III + Reparación." }
         };
 
+        public static string DetectRecentGameTopic(List<ChatMessage> history)
+        {
+            if (history == null || history.Count == 0) return null;
+            int checkedCount = 0;
+            for (int i = history.Count - 1; i >= 0 && checkedCount < 6; i--)
+            {
+                ChatMessage m = history[i];
+                if (m == null || string.IsNullOrWhiteSpace(m.Content)) continue;
+                // Skip the default welcome message because it mentions both LoL and Minecraft
+                if (m.Role == "assistant" && m.Content.Contains("asistente de For honey")) continue;
+
+                checkedCount++;
+                string lower = Normalize(m.Content);
+                bool isMc = IsMinecraftQuestion(lower) || lower.Contains("minecraft wiki") || lower.Contains("overworld") || lower.Contains("bedrock");
+                bool isLol = IsLolQuestion(lower);
+
+                if (isMc && !isLol) return "minecraft";
+                if (isLol && !isMc) return "lol";
+            }
+            return null;
+        }
+
+        public static bool IsLolQuestion(string lower)
+        {
+            if (lower.Contains("lol") || lower.Contains("league") || lower.Contains("campeon") ||
+                lower.Contains("matchup") || lower.Contains("jungla") || lower.Contains("parche") ||
+                lower.Contains("counter") || lower.Contains("riot") || lower.Contains("tier"))
+            {
+                return true;
+            }
+            foreach (MatchupEntry e in LolCounters)
+            {
+                if (Regex.IsMatch(lower, @"\b" + Regex.Escape(Normalize(e.Champ)) + @"\b")) return true;
+            }
+            return false;
+        }
+
         public static string TryAnswerLol(string message, LolPatchData lolData)
+        {
+            return TryAnswerLol(message, lolData, false);
+        }
+
+        public static string TryAnswerLol(string message, LolPatchData lolData, bool assumeLolContext)
         {
             string lower = Normalize(message);
 
@@ -156,8 +198,8 @@ namespace MiAmorApp
                 return sb.ToString().Trim();
             }
 
-            // Best champs / tier list by role
-            bool asksLol = lower.Contains("lol") || lower.Contains("league") || lower.Contains("campeon") || lower.Contains("tier") || lower.Contains("meta") || lower.Contains("mejores");
+            // Best champs / tier list by role (also activates on follow-up questions when active topic is LoL!)
+            bool asksLol = assumeLolContext || lower.Contains("lol") || lower.Contains("league") || lower.Contains("campeon") || lower.Contains("tier") || lower.Contains("meta") || lower.Contains("mejores");
             if (asksLol)
             {
                 string role = DetectRole(lower);
@@ -177,13 +219,13 @@ namespace MiAmorApp
                 // General champion mention
                 foreach (MatchupEntry e in LolCounters)
                 {
-                    if (lower.Contains(Normalize(e.Champ)))
+                    if (Regex.IsMatch(lower, @"\b" + Regex.Escape(Normalize(e.Champ)) + @"\b"))
                     {
                         return Cap(e.Champ) + " (" + e.Role + "):\n• Counters fuertes: " + string.Join(", ", e.Counters) + "\n• Tip: " + e.Tip;
                     }
                 }
 
-                if (lower.Contains("lol") || lower.Contains("meta") || lower.Contains("tier"))
+                if (!assumeLolContext && (lower.Contains("lol") || lower.Contains("meta") || lower.Contains("tier")))
                 {
                     return "En el parche " + d.PatchVersion + " los mejores picks S+ son:\n" +
                            "• Top: Camille, Jax\n" +
@@ -252,7 +294,7 @@ namespace MiAmorApp
             return null;
         }
 
-        public static string TryAnswerMinecraftLocal(string message)
+        public static string TryAnswerMinecraftLocal(string message, bool assumeMinecraftContext)
         {
             string lower = Normalize(message);
 
@@ -268,10 +310,22 @@ namespace MiAmorApp
                 }
             }
 
-            bool mentionsMc = IsMinecraftQuestion(lower);
+            bool mentionsMc = assumeMinecraftContext || IsMinecraftQuestion(lower);
             if (!mentionsMc) return null;
 
-            // 2. Chunks (Slime chunks, spawn chunks, chunk borders, chunk loading)
+            // 2. Build height & world limits (altura máxima/mínima de construcción, techo, bedrock, nivel del mar)
+            if (lower.Contains("altura") || lower.Contains("construc") || lower.Contains("limite") ||
+                lower.Contains("techo") || lower.Contains("nivel del mar") || lower.Contains("bedrock") ||
+                lower.Contains("hasta donde") || lower.Contains("capas del mundo"))
+            {
+                return "Límites de altura y construcción en Minecraft (1.18+ / actual):\n" +
+                       "• Overworld (mundo normal): puedes construir desde Y = -64 hasta Y = 319 (el límite máximo es Y = 320, 384 bloques de altura total).\n" +
+                       "• Referencias útiles: Bedrock en Y = -64 a -60  |  Nivel del mar en Y = 63  |  Nubes en Y = 192.\n" +
+                       "• Nether: de Y = 0 a Y = 255 (el techo de bedrock está en Y = 127; en Java Edition puedes subir y construir arriba del techo hasta Y = 255, en Bedrock Edition no).\n" +
+                       "• El End: de Y = 0 a Y = 255.";
+            }
+
+            // 3. Chunks (Slime chunks, spawn chunks, chunk borders, chunk loading)
             if (lower.Contains("chunk") || lower.Contains("slime"))
             {
                 StringBuilder sb = new StringBuilder();
@@ -290,7 +344,7 @@ namespace MiAmorApp
                 return sb.ToString().Trim();
             }
 
-            // 3. Mining levels / ores
+            // 4. Mining levels / ores
             if (lower.Contains("diamante") || lower.Contains("capa") || lower.Contains("minar") || lower.Contains("mineral") || lower.Contains("hierro") || lower.Contains("escombros"))
             {
                 return "Mejores capas para minar en Minecraft (1.18+ / actual):\n" +
@@ -301,7 +355,7 @@ namespace MiAmorApp
                        "• Redstone: Y = -59  |  Lapislázuli: Y = 0  |  Cobre: Y = 48  |  Carbón: Y = 96.";
             }
 
-            // 4. Nether portals & coordinates
+            // 5. Nether portals & coordinates
             if (lower.Contains("portal") || lower.Contains("nether"))
             {
                 return "Portales del Nether (relación 8:1):\n" +
@@ -309,13 +363,50 @@ namespace MiAmorApp
                        "• Para enlazar portales exactos: toma tus coordenadas X y Z del Overworld, divídelas entre 8 (la altura Y no se divide) y construye el portal del Nether exactamente en esas coordenadas X/8 y Z/8.";
             }
 
-            // 5. Villagers / farms
+            // 6. Villagers / farms
             if (lower.Contains("aldeano") || lower.Contains("granja"))
             {
                 return "Tips rápidos de aldeanos y granjas en Minecraft:\n" +
                        "• Cambiar tradeo (ej. Reparación/Mending): quita y vuelve a poner el Atril antes de haber tradeado con él.\n" +
                        "• Granja de hierro (Java): 3 aldeanos asustados por 1 zombi (con cama y descanso breve), separados al menos 16 bloques de otras camas/gólems.\n" +
                        "• Granja de mobs: construye sobre océano o a +128 bloques de altura para que solo spawneen dentro de tu plataforma.";
+            }
+
+            // 7. Day/night cycle & ticks
+            if ((lower.Contains("dura") && (lower.Contains("dia") || lower.Contains("noche"))) || lower.Contains("ciclo") || lower.Contains("tick"))
+            {
+                return "Duración del día y tiempo en Minecraft:\n" +
+                       "• Un día completo dura 20 minutos reales (24 000 ticks, a 20 ticks por segundo).\n" +
+                       "• Día: 10 min  |  Atardecer: 1.5 min  |  Noche: 7 min  |  Amanecer: 1.5 min.\n" +
+                       "• Puedes dormir a partir del tick 12 542 (o en cualquier momento durante una tormenta eléctrica).";
+            }
+
+            // 8. Mob spawning & lighting
+            if (lower.Contains("spawn") || lower.Contains("ilumin") || lower.Contains("antorcha") ||
+                lower.Contains("luz") || lower.Contains("aparec") || lower.Contains("aparez") ||
+                lower.Contains("monstruo") || lower.Contains("hostil"))
+            {
+                return "Reglas de aparición de mobs hostiles en Minecraft (1.18+):\n" +
+                       "• Los mobs hostiles comunes solo aparecen con nivel de luz 0 (antes era 7), así que basta con luz ≥ 1 para evitar que aparezcan.\n" +
+                       "• Distancia: aparecen entre 24 y 128 bloques del jugador, y desaparecen al instante al alejarte más de 128 bloques.\n" +
+                       "• Tampoco aparecen sobre losas inferiores, vidrio, hojas, alfombras o botones.";
+            }
+
+            // 9. Ender Dragon & Stronghold
+            if (lower.Contains("dragon") || lower.Contains("stronghold") || lower.Contains("fortaleza del end") || lower.Contains("portal del end"))
+            {
+                return "Cómo llegar al End y vencer al Ender Dragon:\n" +
+                       "• Lanza Ojos de Ender (Perla de Ender + Polvo de Blaze) y síguelos hasta que bajen hacia el suelo: ahí está la Fortaleza (Stronghold) con el portal (necesitas hasta 12 Ojos de Ender).\n" +
+                       "• En el End: rompe primero todos los Cristales del End en las torres (lleva arco/nieve y bloques o cubos de agua). Cuando baje al centro, golpéalo con espada o usa camas (poniendo un bloque delante para no morir por la explosión).";
+            }
+
+            // 10. Trial Chambers
+            if (lower.Contains("trial") || lower.Contains("boveda") || lower.Contains("camara de prueba") || lower.Contains("llave de prueba") || lower.Contains("breeze"))
+            {
+                return "Cámaras de Pruebas (Trial Chambers — 1.21+):\n" +
+                       "• Se generan bajo tierra entre Y = -40 y Y = -20; puedes comprar un mapa de explorador a un aldeano Cartógrafo nivel Oficial.\n" +
+                       "• Los generadores sueltan Llaves de Prueba para abrir Bóvedas.\n" +
+                       "• Si bebes una Botella Ominosa (de un Capitán Saqueador) activas Pruebas Ominosas, que dan Llaves Ominosas para las Bóvedas Ominosas (donde sale el Núcleo Pesado para craftear la Maza).";
             }
 
             return null;
@@ -331,22 +422,29 @@ namespace MiAmorApp
                    lower.Contains("piston") || lower.Contains("pocion") || lower.Contains("ender") ||
                    lower.Contains("cuerno") || lower.Contains("elitro") || lower.Contains("tridente") ||
                    lower.Contains("warden") || lower.Contains("wither") || lower.Contains("bioma") ||
-                   lower.Contains("mob") || lower.Contains("bloque");
+                   lower.Contains("mob") || lower.Contains("bloque") || lower.Contains("bedrock") ||
+                   lower.Contains("overworld") || lower.Contains("stronghold") || lower.Contains("trial");
         }
 
-        public static async Task<string> TryAnswerMinecraftAsync(string message)
+        public static Task<string> TryAnswerMinecraftAsync(string message)
         {
-            string local = TryAnswerMinecraftLocal(message);
+            return TryAnswerMinecraftAsync(message, false);
+        }
+
+        public static async Task<string> TryAnswerMinecraftAsync(string message, bool assumeMinecraftContext)
+        {
+            string local = TryAnswerMinecraftLocal(message, assumeMinecraftContext);
             if (local != null) return local;
 
             string lower = Normalize(message);
-            if (!IsMinecraftQuestion(lower)) return null;
+            if (!assumeMinecraftContext && !IsMinecraftQuestion(lower)) return null;
 
             // Consulta automática en vivo a la Wiki oficial de Minecraft en español (¡sin necesidad de API key!)
             string wiki = await TrySearchMinecraftWikiAsync(message);
             if (!string.IsNullOrWhiteSpace(wiki)) return wiki;
 
-            return "Pregúntame algo más específico de Minecraft (por ejemplo: cómo conseguir cuerno de cabra, elitros, tridente, tótem, crafteos, pociones, encantamientos, chunks o capas de minería).";
+            if (assumeMinecraftContext) return null;
+            return "Pregúntame algo más específico de Minecraft (por ejemplo: altura máxima, cómo conseguir cuerno de cabra, elitros, tridente, tótem, crafteos, pociones, encantamientos, chunks o capas de minería).";
         }
 
         private static async Task<string> TrySearchMinecraftWikiAsync(string rawMessage)
@@ -354,22 +452,21 @@ namespace MiAmorApp
             try
             {
                 string q = Normalize(rawMessage);
-                q = Regex.Replace(q, @"\b(como|consigo|conseguir|hacer|hago|craftear|crafteo|se|hace|un|una|el|la|los|las|de|del|en|para|sobre|que|es|son|dime|explicame|minecraft|mine)\b", " ");
+                // Correcciones rápidas de errores comunes al escribir
+                q = q.Replace("construcion", "construccion")
+                     .Replace("encantamieto", "encantamiento")
+                     .Replace("diamnte", "diamante")
+                     .Replace("pociones", "pocion")
+                     .Replace("aldeanos", "aldeano");
+                q = Regex.Replace(q, @"\b(como|cual|cuales|cuanto|cuantos|donde|cuando|porque|puedo|puede|consigo|conseguir|hacer|hago|craftear|crafteo|se|hace|un|una|unos|unas|el|la|los|las|de|del|en|para|sobre|que|es|son|esta|estan|hay|dime|explicame|minecraft|mine|por|favor|y)\b", " ");
                 q = Regex.Replace(q, @"[^a-z0-9 ]", " ");
                 q = Regex.Replace(q, @"\s+", " ").Trim();
                 if (q.Length < 2) return null;
 
-                string searchUrl = "https://es.minecraft.wiki/api.php?action=query&list=search&srsearch=" + Uri.EscapeDataString(q) + "&srlimit=1&format=json";
-                string sJson = await WikiHttp.GetStringAsync(searchUrl);
-                Dictionary<string, object> sRoot = J.D(WikiJson.DeserializeObject(sJson));
-                Dictionary<string, object> queryObj = J.C(sRoot, "query");
-                List<object> hits = J.A(queryObj != null && queryObj.ContainsKey("search") ? queryObj["search"] : null);
-                if (hits.Count == 0) return null;
-
-                string title = J.S(J.D(hits[0]), "title");
+                string title = await FindWikiTitleAsync(q);
                 if (string.IsNullOrWhiteSpace(title)) return null;
 
-                string extractUrl = "https://es.minecraft.wiki/api.php?action=query&prop=extracts&exintro=1&explaintext=1&exchars=520&titles=" + Uri.EscapeDataString(title) + "&format=json";
+                string extractUrl = "https://es.minecraft.wiki/api.php?action=query&prop=extracts&exintro=1&explaintext=1&exchars=560&titles=" + Uri.EscapeDataString(title) + "&format=json";
                 string eJson = await WikiHttp.GetStringAsync(extractUrl);
                 Dictionary<string, object> eRoot = J.D(WikiJson.DeserializeObject(eJson));
                 Dictionary<string, object> pages = J.C(J.C(eRoot, "query"), "pages");
@@ -385,6 +482,34 @@ namespace MiAmorApp
                 }
             }
             catch { }
+            return null;
+        }
+
+        private static async Task<string> FindWikiTitleAsync(string query)
+        {
+            string searchUrl = "https://es.minecraft.wiki/api.php?action=query&list=search&srinfo=suggestion&srsearch=" + Uri.EscapeDataString(query) + "&srlimit=3&format=json";
+            string sJson = await WikiHttp.GetStringAsync(searchUrl);
+            Dictionary<string, object> sRoot = J.D(WikiJson.DeserializeObject(sJson));
+            Dictionary<string, object> queryObj = J.C(sRoot, "query");
+            List<object> hits = J.A(queryObj != null && queryObj.ContainsKey("search") ? queryObj["search"] : null);
+            if (hits.Count > 0)
+            {
+                return J.S(J.D(hits[0]), "title");
+            }
+
+            // Si no hubo resultados (ej. falta de ortografía), usa la sugerencia automática de MediaWiki
+            Dictionary<string, object> sInfo = J.C(queryObj, "searchinfo");
+            string suggestion = J.S(sInfo, "suggestion");
+            if (!string.IsNullOrWhiteSpace(suggestion) && !suggestion.Equals(query, StringComparison.OrdinalIgnoreCase))
+            {
+                string retryUrl = "https://es.minecraft.wiki/api.php?action=query&list=search&srsearch=" + Uri.EscapeDataString(suggestion) + "&srlimit=1&format=json";
+                string rJson = await WikiHttp.GetStringAsync(retryUrl);
+                Dictionary<string, object> rRoot = J.D(WikiJson.DeserializeObject(rJson));
+                Dictionary<string, object> rQuery = J.C(rRoot, "query");
+                List<object> rHits = J.A(rQuery != null && rQuery.ContainsKey("search") ? rQuery["search"] : null);
+                if (rHits.Count > 0) return J.S(J.D(rHits[0]), "title");
+            }
+
             return null;
         }
 
